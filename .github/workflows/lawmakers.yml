@@ -1,5 +1,5 @@
 # Every night: what the City Council, State Assembly and State Senate did, from their official APIs.
-# Needs two repository secrets: LEGISTAR_TOKEN (council.nyc.gov/legislation/api) and OPENLEG_KEY (legislation.nysenate.gov).
+# Needs two secrets in the GitHub environment named LEGISTAR_TOKEN: LEGISTAR_TOKEN (council.nyc.gov/legislation/api) and OPENLEG_KEY (legislation.nysenate.gov).
 # Results go to the live-data branch, which holds one commit that is replaced each night. No site deploy is needed.
 name: Refresh bills and votes
 on:
@@ -16,6 +16,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-24.04
+    environment: LEGISTAR_TOKEN   # the GitHub environment that holds both keys
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5

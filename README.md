@@ -90,7 +90,7 @@ roll as `site/data/roll_<date>.json` when an election on the site was measured a
 
 `.github/workflows/lawmakers.yml` runs `pipeline/laws_sync.py` every night. It asks the City Council's Legistar API and the State
 Senate's Open Legislation API (which covers both houses) and puts the answers on the `live-data` branch. The site reads them at
-`/live/laws/`, so no deploy is needed. It needs two GitHub Actions secrets, `LEGISTAR_TOKEN` and `OPENLEG_KEY`.
+`/live/laws/`, so no deploy is needed. It needs two secrets, `LEGISTAR_TOKEN` and `OPENLEG_KEY`, kept in the GitHub environment named `LEGISTAR_TOKEN`.
 `bash tests/laws_test.sh <copy of jehiah/nyc_legislation>` tests the job against a stand-in, with made-up state bills.
 
 ### Neighborhood conditions update themselves
