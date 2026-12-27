@@ -549,7 +549,7 @@ function contestGroups(E) {
 
 // ---------- state and links ----------
 const state = {level:'cc', metric:'dem', status:0, cat:'key', fade:true, lines:new Set(['boro']), polls:new Set(),
-  focus:null, cmp:{}, addr:null, cmode:'rate', tab:'overview', lastM:{},
+  focus:null, cmp:{}, addr:null, hood:null, cmode:'rate', tab:'overview', lastM:{},
   res:{e:'2026-general', c:null, v:'lead', a:null, b:null, round:'1'}};
 for (const l of LEVEL_ORDER) state.cmp[l] = [];
 const STATUS_KEYS = ['all','active','inactive'];
@@ -577,6 +577,7 @@ function readHash() {
   if (h.get('b')) state.res.b = h.get('b');
   if (h.get('round') === 'final') state.res.round = 'final';
   if (h.get('place')) { const [l, ...rest] = h.get('place').split(':'); if (LEVELS[l]) state.focus = {lvl:l, id:isId(l, rest.join(':'))}; }
+  if (h.get('hood')) state.hood = {key:h.get('hood')};
   if (h.get('cmp')) state.cmp[state.level] = h.get('cmp').split(',').map(x => isId(state.level, decodeURIComponent(x))).slice(0, 40);
 }
 readHash();
@@ -594,10 +595,11 @@ function writeHash() {
   if (famOf(state.metric) === 'conditions' && state.cmode === 'count') p.set('rate', 'count');
   p.set('lines', [...state.lines].join(','));
   if (state.polls.size) p.set('polls', [...state.polls].join(','));
+  if (state.hood) p.set('hood', state.hood.key);
   if (state.focus) p.set('place', `${state.focus.lvl}:${state.focus.id}`);
   if (state.cmp[state.level].length) p.set('cmp', state.cmp[state.level].join(','));
   // a new place, topic, race or district type is a step the Back button can undo; changes within one tap count as one step
-  const stop = ['view','color','e','race','place'].map(k => p.get(k)).join('|'), step = lastStop !== null && stop !== lastStop && !restoring && Date.now() - lastPush > 700;
+  const stop = ['view','color','e','race','place','hood'].map(k => p.get(k)).join('|'), step = lastStop !== null && stop !== lastStop && !restoring && Date.now() - lastPush > 700;
   if (step) lastPush = Date.now();
   lastStop = stop;
   try { history[step ? 'pushState' : 'replaceState'](null, '', '#' + p.toString().replace(/%2C/g, ',').replace(/%3A/g, ':')); } catch (e) {}
@@ -1162,6 +1164,7 @@ async function focusPlace(lvl, id, opt = {}) {
   state.focus = {lvl, id};
   if (!opt.keepTab) state.tab = 'overview';
   if (!opt.keepAddr && state.addr && !(state.addr.ed != null && translateFocus({lvl:'ed', id:state.addr.ed}, lvl) === id)) state.addr = null;
+  if (state.hood && !opt.keepHood && !hoodHas(lvl, id)) dropHood();
   restyle(); renderLabels(); renderSheet(); writeHash();
   if (opt.zoom) { const l = layerById.get(id); if (l) fitTo(l.getBounds(), 15, true); }
   if (opt.fromMap && NARROW()) toast(`${unitName(lvl, id)}: details are below the map.`);
@@ -1177,10 +1180,10 @@ async function renderSheet() {
   const tok = ++sheetToken;
   renderAddr();
   const fc = state.focus;
-  document.body.classList.toggle('has-place', !!(fc || state.addr));
+  document.body.classList.toggle('has-place', !!(fc || state.addr || state.hood));
   if (!fc || fc.lvl !== state.level || !AGG[fc.lvl] || !AGG[fc.lvl].has(fc.id)) {
     if (fc && fc.lvl === state.level && AGG[fc.lvl] && AGG[fc.lvl].size && !AGG[fc.lvl].has(fc.id)) state.focus = null;
-    $('#sheetTabs').hidden = true; $('#sheetHead').innerHTML = ''; $('#sheetBody').innerHTML = welcomeHTML(); wireWelcome();
+    $('#sheetTabs').hidden = true; $('#sheetHead').innerHTML = ''; $('#sheetBody').innerHTML = state.hood ? '' : welcomeHTML(); wireWelcome();
     return;
   }
   renderSheetHead();
@@ -1236,7 +1239,7 @@ function renderSheetHead() {
 function welcomeHTML() {
   return `<div class="welcome"><div><h2 class="sheet-title">Look up any place in New York City</h2><p class="caption" style="margin-top:4px">Voters, election results, residents, homes, neighborhood conditions and political money, for every district.</p></div>
     <div class="ways">
-      <button type="button" class="way" data-try="search"><span class="ic">1</span><span><b>Search your address</b>${POLLS_ON ? 'See your poll site, your representatives and your districts.' : 'See who represents you and every district you live in.'}</span></button>
+      <button type="button" class="way" data-try="search"><span class="ic">1</span><span><b>Search your address or neighborhood</b>${POLLS_ON ? 'See your poll site, your representatives and your districts.' : 'See who represents you and every district you live in.'}</span></button>
       <div class="way"><span class="ic">2</span><div><b>${TOUCH ? 'Tap' : 'Click'} any place on the map</b>Its profile opens ${NARROW() ? 'below the map' : 'here'}. Press “+ Compare” to line places up side by side.</div></div>
       <div class="way"><span class="ic">3</span><div><b>Pick a topic</b>${NARROW() ? 'The buttons are right below the map.' : 'The buttons are in the card on the left.'} The map recolors to match.</div></div>
     </div>
@@ -1430,6 +1433,7 @@ function wireSheet(root) {
 // ---------- address ----------
 function renderAddr() {
   const a = state.addr, el = $('#addrBlock');
+  if (!a && state.hood && state.hood.area) { renderHood(el); return; }
   if (!a) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false; el.className = 'addr';
   if (a.ed == null) { el.innerHTML = `<div class="row1" style="display:flex;justify-content:space-between;gap:8px"><span class="lab">${esc(a.label)}</span><button type="button" class="link" id="addrX">Clear</button></div><p class="caption">This spot isn’t inside a mapped election district. It may be in a park, on the water, or outside the city.</p>`; }
@@ -1451,6 +1455,7 @@ const tidyAddr = t => String(t).replace(/, USA$/, '').replace(/^[^,]*/, a => a.r
 // apartment and floor numbers are not in the city's address file, so leave them out of the lookup
 const noUnit = t => t.replace(/[,\s]+(?:apt|apartment|unit|suite|ste|floor|fl|rm|room)\b\.?\s*#?\s*[\w-]+|\s*#\s*[\w-]+/gi, '');
 async function gotoAddress(label, lat, lng, zip) {
+  dropHood();
   await Promise.all([loadEds(), POLLS_ON ? loadPolls() : null, loadTracts().catch(() => null), zip ? loadDon().catch(() => null) : null]);
   const ed = findIn(FEAT.ed, lng, lat, f => f.properties.id), tract = FEAT.tract ? findIn(FEAT.tract, lng, lat, f => f.properties.GEOID) : null;
   state.addr = {label, ll:[lat, lng], ed, tract, zip: zip ? zipArea(zip) : null};
@@ -1460,6 +1465,49 @@ async function gotoAddress(label, lat, lng, zip) {
   map.flyTo([lat, lng], Math.max(map.getZoom(), 15), {duration:.7, animate:!CALM});
   if (id != null) await focusPlace(lvl, id, {keepAddr:true}); else { renderSheet(); renderLabels(); }
   if (NARROW()) toast(POLLS_ON ? 'Your poll site and representatives are below the map.' : 'Your representatives are below the map.');
+}
+// ---------- neighborhoods ----------
+// City Planning's names. Each one opens the districts that cover it, by share of its residents.
+let HOODX = null, HOODT = null, hoodLayer = null;
+const loadHoods = once(() => load('neighborhoods.json').then(d => { HOODX = d; HOODX.keys = d.names.map(([n, a]) => ({n, a, w:norm(n), key:slug(`${n} ${d.areas[a].b}`)})); }));
+const loadHoodLines = once(() => load('neighborhoods.topo.json').then(t => { HOODT = new Map(topojson.feature(t, t.objects.n).features.map(f => [f.id, f])); }));
+const hoodHas = (lvl, id) => { const a = state.hood && state.hood.area; return !!a && (lvl === 'boro' ? a.b === id : ['cc','ad','sd','cd'].includes(lvl) ? a[lvl].some(([d]) => d === id) : lvl === 'ed' && EDM[id] ? a.cc.some(([d]) => d === EDM[id].cc) : lvl === 'tract'); };
+function dropHood() { state.hood = null; if (hoodLayer) { map.removeLayer(hoodLayer); hoodLayer = null; } }
+function hoodMatches(t) {
+  if (!HOODX || t.length < 2 || /\d/.test(t)) return [];
+  let x = norm(t).replace(/['’.]/g, '').replace(/\s+/g, ' ').trim(), boro = null;
+  const bm = x.match(/^(.+?),?\s+(manhattan|bronx|brooklyn|queens|staten island|ny|nyc|new york)$/); if (bm) { x = bm[1].replace(/,$/, ''); boro = /^(ny|nyc|new york)$/.test(bm[2]) ? null : bm[2]; }
+  x = x.replace(/\s+neighborhood$/, ''); const al = HOODX.alias[x]; if (al) x = norm(al);
+  const plain = s => s.replace(/['’.]/g, '').replace(/-/g, ' '); x = plain(x); if (x.length < 2) return [];
+  const rank = h => { const w = plain(h.w); return w === x ? 0 : x.length < 3 ? 9 : w.startsWith(x) ? 1 : w.split(' ').some((_, i, a) => a.slice(i).join(' ').startsWith(x)) ? 2 : 9; };
+  return HOODX.keys.map(h => [rank(h), h]).filter(([r, h]) => r < 9 && (!boro || h.a != null && norm(HOODX.areas[h.a].b) === boro)).sort((a, b) => a[0] - b[0] || HOODX.areas[b[1].a].pop - HOODX.areas[a[1].a].pop).slice(0, 5)
+    .map(([, h]) => { const a = HOODX.areas[h.a]; return {g:'Neighborhoods', label:h.n, sub:`${a.b} · Council district${a.cc.length > 1 ? 's' : ''} ${a.cc.map(d => d[0]).join(', ')}`, tag:'', run:() => gotoHood(h.key)}; });
+}
+async function gotoHood(key, quiet) {
+  await Promise.all([loadHoods(), loadHoodLines()]);
+  const h = HOODX.keys.find(k => k.key === key); if (!h) { state.hood = null; return; }
+  dropHood(); state.addr = null; if (!quiet) state.focus = null;
+  state.hood = {key, name:h.n, i:h.a, area:HOODX.areas[h.a]};
+  hoodLayer = L.geoJSON(HOODT.get(h.a), {renderer:ovRenderer, interactive:false, style:{fill:false, color:THEME.sel, weight:3.4, dashArray:'7 5'}}).addTo(map);
+  if (!quiet) { restyle(); renderSheet(); writeHash(); }
+  if (!state.focus) fitTo(hoodLayer.getBounds(), 15, !quiet);
+  renderLabels();
+  if (NARROW() && !quiet) toast('Its districts are below the map.');
+}
+function renderHood(el) {
+  const h = state.hood, a = h.area, fc = state.focus; el.hidden = false; el.className = 'addr';
+  const head = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span class="lab">${esc(h.name)}, ${esc(a.b)}</span><button type="button" class="link" id="hoodX">Clear</button></div>`;
+  if (fc) el.innerHTML = head + '<button type="button" class="link" id="hoodBack" style="justify-self:start">See every district here</button>';
+  else {
+    const grouped = a.nta.length > 1 || norm(a.nta[0]) !== norm(h.name);
+    const row = (k, [d, s]) => { const r = REPS[k] && REPS[k][String(d)]; return `<button type="button" class="hoodrow" data-goto="${k}:${d}"><span><b>${esc(r && !r.vacant ? r.name : unitName(k, d))}</b><span class="sub">District ${d}</span></span><span class="n">${a[k].length === 1 ? 'All residents' : s < 1 ? 'Under 1%' : Math.round(s) + '% of residents'}</span></button>`; };
+    el.innerHTML = head + `<p class="caption">${fmt(a.pop)} residents in the 2020 Census.${grouped ? ` City Planning maps it as ${esc(a.nta.join('; '))}.` : ''}</p>` +
+      [['cc','City Council'], ['ad','State Assembly'], ['sd','State Senate'], ['cd','Congress']].map(([k, t]) => `<div class="sec"><h3>${t}</h3><div class="hoodrows">${a[k].map(x => row(k, x)).join('')}</div></div>`).join('') +
+      '<p class="caption">Neighborhoods have no legal borders. For the exact answer for your home, search your address.</p>';
+  }
+  el.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { const [k, d] = b.dataset.goto.split(':'); focusPlace(k, +d, {keepHood:true, zoom:true}); }));
+  $('#hoodX').addEventListener('click', () => { dropHood(); renderSheet(); writeHash(); });
+  const back = $('#hoodBack'); if (back) back.addEventListener('click', () => { state.focus = null; restyle(); renderSheet(); writeHash(); fitTo(hoodLayer.getBounds(), 15, true); renderLabels(); });
 }
 const ZIP_TO_AREA = {};
 function zipArea(z) {
@@ -1711,14 +1759,15 @@ function renderSuggest(items, note) {
   let g = '', html = '';
   items.forEach((it, i) => { if (it.g !== g) { g = it.g; html += `<li class="grp" role="presentation">${esc(g)}</li>`; } html += `<li class="opt" role="option" id="qo${i}" aria-selected="${i === qActive}" data-i="${i}"><span><span class="lab">${esc(it.label)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ''}</span>${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ''}</li>`; });
   if (note) html += `<li class="none">${note}</li>`;
-  else if (!items.length) html += '<li class="none">No match. Try a street address, “Council 28”, “23001”, a ZIP code, a name, or a topic like “evictions”.</li>';
+  else if (!items.length) html += '<li class="none">No match. Try a street address, a neighborhood, “Council 28”, “23001”, a ZIP code, a name, or a topic like “evictions”.</li>';
   qList.innerHTML = html; qList.hidden = false; q.setAttribute('aria-expanded', 'true');
   $$('#qList [data-i]').forEach(li => li.addEventListener('mousedown', e => { e.preventDefault(); pick(+li.dataset.i); }));
 }
 function pick(i) { const it = qItems[i]; if (!it) return; qList.hidden = true; q.setAttribute('aria-expanded', 'false'); q.blur(); if (it.g !== 'Addresses') q.value = ''; it.run(); }
 q.addEventListener('input', () => {
   const text = q.value.trim(); clearTimeout(qTimer); if (qAbort) qAbort.abort();
-  const local = [...placeMatches(text), ...topicMatches(text)];
+  if (!HOODX && text) loadHoods().then(() => { if (q.value.trim() === text && document.activeElement === q) q.dispatchEvent(new Event('input')); }).catch(() => {});
+  const pm = placeMatches(text), local = [...pm.filter(p => p.g === 'Places'), ...hoodMatches(text), ...pm.filter(p => p.g !== 'Places'), ...topicMatches(text)];
   const looksAddress = text.length >= 4 && /\d/.test(text) && /[a-z]/i.test(text) && !LEVEL_WORDS.some(([re]) => re.test(text));
   if (!looksAddress) { renderSuggest(local); return; }
   renderSuggest(local, 'Looking up addresses');
@@ -1743,7 +1792,7 @@ q.addEventListener('keydown', e => {
   } else if (e.key === 'Enter') { e.preventDefault(); if (qActive >= 0) pick(qActive); }
   else if (e.key === 'Escape') qList.hidden = true;
 });
-q.addEventListener('blur', () => setTimeout(() => { qList.hidden = true; q.setAttribute('aria-expanded', 'false'); }, 150));
+q.addEventListener('blur', () => setTimeout(() => { if (document.activeElement === q) return; qList.hidden = true; q.setAttribute('aria-expanded', 'false'); }, 150));
 q.addEventListener('focus', () => { if (q.value.trim() && !state.addr) q.dispatchEvent(new Event('input')); });
 
 // ---------- dialogs, share, theme ----------
@@ -1781,10 +1830,11 @@ if (state.focus) await needLevel(state.focus.lvl).catch(() => { state.focus = nu
 if (state.focus && state.focus.lvl !== state.level) state.focus = null;
 state.cmp[state.level] = state.cmp[state.level].filter(id => AGG[state.level].has(id));
 $('#loading').remove(); document.body.classList.remove('booting');
-if (NARROW()) $('#q').placeholder = 'Search your address or a district';
+if (NARROW()) $('#q').placeholder = 'Your address or neighborhood';
 renderLineToggles();
 for (const k of state.lines) setLine(k, true);
 for (const k of state.polls) setPolls(k, true);
+if (state.hood) await gotoHood(state.hood.key, true).catch(() => { state.hood = null; });
 refreshMap(); renderTray(); renderSheet();
 if (state.focus) { const l = layerById.get(state.focus.id); if (l) fitTo(l.getBounds(), 14); }
 else if (state.cmp[state.level].length) { const ls = state.cmp[state.level].map(id => layerById.get(id)).filter(Boolean); if (ls.length) fitTo(L.featureGroup(ls).getBounds(), 14); }
