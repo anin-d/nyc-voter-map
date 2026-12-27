@@ -549,7 +549,7 @@ function contestGroups(E) {
 
 // ---------- state and links ----------
 const state = {level:'cc', metric:'dem', status:0, cat:'key', fade:true, lines:new Set(['boro']), polls:new Set(),
-  focus:null, cmp:{}, addr:null, hood:null, cmode:'rate', tab:'overview', lastM:{},
+  focus:null, cmp:{}, addr:null, hood:null, laws:null, cmode:'rate', tab:'overview', lastM:{},
   res:{e:'2026-general', c:null, v:'lead', a:null, b:null, round:'1'}};
 for (const l of LEVEL_ORDER) state.cmp[l] = [];
 const STATUS_KEYS = ['all','active','inactive'];
@@ -577,6 +577,7 @@ function readHash() {
   if (h.get('b')) state.res.b = h.get('b');
   if (h.get('round') === 'final') state.res.round = 'final';
   if (h.get('place')) { const [l, ...rest] = h.get('place').split(':'); if (LEVELS[l]) state.focus = {lvl:l, id:isId(l, rest.join(':'))}; }
+  if (h.get('laws')) state.laws = h.get('laws');
   if (h.get('hood')) state.hood = {key:h.get('hood')};
   if (h.get('cmp')) state.cmp[state.level] = h.get('cmp').split(',').map(x => isId(state.level, decodeURIComponent(x))).slice(0, 40);
 }
@@ -595,6 +596,7 @@ function writeHash() {
   if (famOf(state.metric) === 'conditions' && state.cmode === 'count') p.set('rate', 'count');
   p.set('lines', [...state.lines].join(','));
   if (state.polls.size) p.set('polls', [...state.polls].join(','));
+  if (state.laws) p.set('laws', state.laws);
   if (state.hood) p.set('hood', state.hood.key);
   if (state.focus) p.set('place', `${state.focus.lvl}:${state.focus.id}`);
   if (state.cmp[state.level].length) p.set('cmp', state.cmp[state.level].join(','));
@@ -1153,11 +1155,11 @@ async function pickRace(eid, cid, view, cand) {
 }
 
 // ---------- the place sheet ----------
-const TABS = {overview:'Overview', voters:'Voters', elections:'Elections', people:'People', homes:'Homes', conditions:'Neighborhood', money:'Money'};
+const TABS = {overview:'Overview', work:'Bills', voters:'Voters', elections:'Elections', people:'People', homes:'Homes', conditions:'Neighborhood', money:'Money'};
 function tabsFor(lvl) {
   if (lvl === 'zip') return [];
   if (lvl === 'tract') return ['overview','voters','people','homes'];
-  return ['overview','voters','elections','people','homes','conditions'].concat(lvl === 'cc' ? ['money'] : []);
+  return ['overview'].concat(LAWMAKERS.includes(lvl) ? ['work'] : [], ['voters','elections','people','homes','conditions'],lvl === 'cc' ? ['money'] : []);
 }
 async function focusPlace(lvl, id, opt = {}) {
   if (lvl !== state.level) await setLevel(lvl);
@@ -1248,6 +1250,7 @@ function welcomeHTML() {
       <button type="button" class="chip" data-try="race:2025-primary:democratic-mayor-citywide:final">2025 mayoral primary, final round</button>
       <button type="button" class="chip" data-try="m:k:evict_evict">Evictions</button>
       <button type="button" class="chip" data-try="m:f:vph">Voters per 100 homes</button>
+      <button type="button" class="chip" data-lawdlg="cc:topics">What the Council is working on</button>
       <button type="button" class="chip" data-try="m:m:fund">Council funding</button>
       <button type="button" class="chip" data-try="m:c:reg">Unregistered neighborhoods</button>
     </div></div></div>`;
@@ -1302,7 +1305,7 @@ function repHTML({k, d, r}) {
   else if (nt && !r.filled_vacancy) notes.push('Won a new term on November 3, 2026.');
   if (r.role_2027) notes.push(`${nt && nt.new ? esc(shortName(nt.winner)) + '’s role' : 'Role'} in the 2027 session: ${esc(r.role_2027)}.`);
   return `<div class="rep"><div class="role">${esc(role)}${r.title ? ` · <b>${esc(r.title)}</b>` : ''}</div><div class="name">${esc(r.name)}${r.party ? `<span class="party p-${esc(r.party.slice(0, 3).toLowerCase())}">${esc(r.party)}</span>` : ''}</div>
-    ${contact ? `<div class="contact">${contact}</div>` : ''}${r.office ? `<p class="caption">${k === 'cd' ? 'Washington office' : 'District office'}: ${esc(r.office)}</p>` : ''}${notes.length ? `<p class="caption">${notes.join(' ')}</p>` : ''}</div>`;
+    ${contact ? `<div class="contact">${contact}</div>` : ''}${LAWMAKERS.includes(k) ? `<button type="button" class="link worklink" data-work="${k}:${d}">${k === 'cc' ? 'Bills and votes' : 'Bills'}</button>` : ''}${r.office ? `<p class="caption">${k === 'cd' ? 'Washington office' : 'District office'}: ${esc(r.office)}</p>` : ''}${notes.length ? `<p class="caption">${notes.join(' ')}</p>` : ''}</div>`;
 }
 function repsSection(lvl, id) {
   if (lvl === 'boro') { const bp = (REPS.city || []).find(c => c.office === 'Borough President' && c.area === id); return bp ? `<div class="sec"><h3>Borough President</h3><div class="rep"><div class="name">${esc(bp.name)}</div><p class="caption">Elected November 2025.</p></div></div>` : ''; }
@@ -1325,6 +1328,7 @@ function tile(k, v, c) { return `<div class="tile"><span class="k">${esc(k)}</sp
 async function tabHTML(lvl, id, tab) {
   if (lvl === 'zip') return zipHTML(id);
   const u = AGG[lvl].get(id), v = u.v, st = state.status, ctx = unitCtx(lvl, id), city = cityCtx();
+  if (tab === 'work') return workHTML(lvl, id);
   if (tab === 'overview') {
     const a = doorsOf(lvl, id);
     const tiles = [
@@ -1468,7 +1472,7 @@ async function gotoAddress(label, lat, lng, zip) {
 }
 // ---------- neighborhoods ----------
 // City Planning's names. Each one opens the districts that cover it, by share of its residents.
-let HOODX = null, HOODT = null, hoodLayer = null;
+let HOODX = null, HOODT = null, hoodLayer = null, hoodsFailed = false;
 const loadHoods = once(() => load('neighborhoods.json').then(d => { HOODX = d; HOODX.keys = d.names.map(([n, a]) => ({n, a, w:norm(n), key:slug(`${n} ${d.areas[a].b}`)})); }));
 const loadHoodLines = once(() => load('neighborhoods.topo.json').then(t => { HOODT = new Map(topojson.feature(t, t.objects.n).features.map(f => [f.id, f])); }));
 const hoodHas = (lvl, id) => { const a = state.hood && state.hood.area; return !!a && (lvl === 'boro' ? a.b === id : ['cc','ad','sd','cd'].includes(lvl) ? a[lvl].some(([d]) => d === id) : lvl === 'ed' && EDM[id] ? a.cc.some(([d]) => d === EDM[id].cc) : lvl === 'tract'); };
@@ -1625,6 +1629,125 @@ function renderList() {
 $('#listQ').addEventListener('input', renderList);
 $('#listDl').addEventListener('click', () => saveCsv(listName, [['organization','amount','program','agency','status','address','purpose'], ...listRows]));
 
+// ---------- what lawmakers are doing: bills and votes, refreshed every night from the two official APIs ----------
+const LAWMAKERS = ['cc','ad','sd'], HOUSE = {cc:'City Council', ad:'State Assembly', sd:'State Senate'};
+const LAWS = {};
+const live = f => fetch('live/laws/' + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
+const lawIndex = once(() => live('index.json'));
+const lastName = n => norm(n).replace(/[^a-z ]/g, '').split(' ').filter(w => w && !['jr','sr','ii','iii'].includes(w)).pop();
+const firstName = n => norm(n).replace(/[^a-z ]/g, '').slice(0, 3);
+async function loadLaws(k, session) {
+  const ix = await lawIndex(), ses = session || ix.sessions[0], file = k === 'cc' ? 'cc.json' : `${k}_${ses}.json`;
+  if (LAWS[file]) return LAWS[file];
+  const D = await live(file);
+  // which district each name holds today; people who left keep their bills but have no district
+  D.now = D.people.map((n, i) => { for (const [d, r] of Object.entries(REPS[k])) if (!r.vacant && lastName(r.name) === lastName(n) && (k === 'cc' ? firstName(r.name) === firstName(n) : D.dist[i] === +d)) return +d; return null; });
+  D.who = new Map(); D.now.forEach((d, i) => { if (d != null) { if (!D.who.has(d)) D.who.set(d, []); D.who.get(d).push(i); } });
+  D.k = k; D.sessions = ix.sessions;
+  return LAWS[file] = D;
+}
+const lawStatus = k => ({l:'Became law', b:k === 'cc' ? 'Passed, waiting on the mayor' : 'Passed both houses', p:`Passed the ${k === 'ad' ? 'Assembly' : 'Senate'}`, h:k === 'cc' ? 'Had a hearing' : 'Ready for a floor vote', c:k === 'cc' ? 'No hearing yet' : 'In committee', v:'Vetoed', x:'Withdrawn or closed'});
+const LAW_ORDER = ['l','b','p','h','c','v','x'];
+const billUrl = (D, b) => D.k === 'cc' ? `https://legistar.council.nyc.gov/gateway.aspx?m=l&id=/matter.aspx?key=${b[8]}` : `https://www.nysenate.gov/legislation/bills/${D.session}/${b[8]}`;
+const shortDay = d => d ? new Date(d + 'T12:00').toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}) : '';
+const counted = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
+function memberWork(D, id) {
+  const me = new Set(D.who.get(+id) || []), led = D.bills.filter(b => me.has(b[2])), signed = D.bills.filter(b => !me.has(b[2]) && b[3].some(i => me.has(i)));
+  const has = g => g.some(i => me.has(i)), yes = [], no = [], none = [];
+  for (const v of D.votes) (has(v[2]) ? yes : has(v[3]) ? no : has(v[4]) ? none : []).push(v);
+  const pals = new Map(); for (const b of led) for (const i of b[3]) pals.set(i, (pals.get(i) || 0) + 1);
+  return {led, signed, yes, no, none, pals:[...pals].sort((a, b) => b[1] - a[1]).slice(0, 3)};
+}
+const tally = (list, at) => { const m = new Map(); for (const b of list) m.set(b[at], (m.get(b[at]) || 0) + 1); return m; };
+function billRow(D, b, by) {
+  return `<li><a href="${esc(billUrl(D, b))}" target="_blank" rel="noopener">${esc(b[1])}</a><div class="caption"><b class="st st-${b[4]}">${esc(lawStatus(D.k)[b[4]])}</b> · ${esc(b[0])}${by && b[2] >= 0 ? ` · ${esc(D.people[b[2]])}` : ''} · ${b[4] === 'l' ? 'Law' : 'Filed'} ${shortDay(b[4] === 'l' ? b[6] : b[5])}</div></li>`;
+}
+const lawSource = D => `<p class="caption">Source: ${D.k === 'cc' ? 'New York City Council, Legistar API' : 'New York State Senate, Open Legislation API'}. Updated ${shortDay(D.updated.slice(0, 10))}. Counting bills doesn’t tell you how good someone is at the job. Much of the work is in hearings, the budget and the district office.</p>`;
+async function workHTML(k, id) {
+  let D; try { D = await loadLaws(k); } catch (e) { return '<p class="caption">Bills didn’t load. Try again in a minute.</p>'; }
+  const r = REPS[k][String(id)]; if (!r || r.vacant) return '<p class="caption">This seat is vacant, so there is no record to show.</p>';
+  let W = memberWork(D, id), fresh = '';
+  // a session that just began has little in it, so fall back to the last one for members who served in it
+  if (k !== 'cc' && !W.led.length && D.sessions[1]) { const P = await loadLaws(k, D.sessions[1]).catch(() => null); if (P && P.who.has(+id)) { fresh = `<p class="note">No bills yet in ${esc(D.label)}. This is ${esc(P.label)}.</p>`; D = P; W = memberWork(D, id); } }
+  if (!W.led.length && !W.signed.length) return `<p class="caption">${esc(r.name)} has no bills on record for ${esc(D.label)} yet.</p>${lawSource(D)}`;
+  const S = tally(W.led, 4), lab = lawStatus(k), n = W.led.length, V = W.yes.length + W.no.length + W.none.length, T = [...tally(W.led, 7)].filter(([t]) => D.topics[t] !== 'Not assigned').sort((a, b) => b[1] - a[1]).slice(0, 5), top = T.length ? T[0][1] : 1;
+  const newest = [...W.led].sort((a, b) => b[5].localeCompare(a[5]) || b[0].localeCompare(a[0])).slice(0, 5);
+  const tiles = [tile('Bills they lead', fmt(n), `in ${esc(D.label)}`), tile('Became law', fmt(S.get('l') || 0), S.get('b') ? `${fmt(S.get('b'))} more passed, ${k === 'cc' ? 'waiting on the mayor' : 'not signed yet'}` : '')];
+  if (k === 'cc') tiles.push(tile('Other bills they signed on to', fmt(W.signed.length)), tile('Votes on bills', V ? `${fmt(W.yes.length)} yes, ${fmt(W.no.length)} no` : 'None yet', W.none.length ? `${fmt(W.none.length)} of ${fmt(V)} absent or abstained` : V ? `Voted all ${fmt(V)} times` : ''));
+  return `${fresh}<div class="tiles">${tiles.join('')}</div>
+    ${n ? `<div class="sec"><h3>Where their bills stand</h3><div class="pbar" role="img" aria-label="${LAW_ORDER.filter(s => S.get(s)).map(s => `${lab[s]} ${S.get(s)}`).join(', ')}">${LAW_ORDER.filter(s => S.get(s)).map(s => `<i class="lb lb-${s}" style="width:${S.get(s) / n * 100}%"></i>`).join('')}</div><div class="keys">${LAW_ORDER.filter(s => S.get(s)).map(s => `<span><i class="lb-${s}"></i>${esc(lab[s])} <b>${fmt(S.get(s))}</b></span>`).join('')}</div></div>
+    ${T.length ? `<div class="sec"><h3>What their bills are about</h3><div class="grid1">${T.map(([t, c]) => `<button type="button" class="topicrow" data-lawdlg="${k}:bills:${t}:${id}"><span>${esc(D.topics[t])}</span><b>${fmt(c)}</b><i style="width:${c / top * 100}%"></i></button>`).join('')}</div></div>` : ''}
+    <div class="sec"><h3>Newest bills</h3><ul class="bills">${newest.map(b => billRow(D, b)).join('')}</ul>${n > 5 ? `<button type="button" class="btn sm" data-lawdlg="${k}:bills::${id}">See all ${fmt(n)}</button>` : ''}</div>` : ''}
+    ${W.no.length ? `<div class="sec"><h3>Voted no on</h3><ul class="bills">${W.no.slice(-5).reverse().map(v => billRow(D, D.bills[v[0]], true)).join('')}</ul>${W.no.length > 5 ? `<button type="button" class="btn sm" data-lawdlg="cc:no::${id}">See all ${fmt(W.no.length)}</button>` : ''}</div>` : ''}
+    ${W.pals.length ? `<div class="sec"><h3>Who signs on to their bills most</h3><p>${W.pals.map(([i, c]) => `${esc(D.people[i])} (${fmt(c)})`).join(', ')}</p></div>` : ''}
+    <button type="button" class="btn" data-lawdlg="${k}:members">Compare all ${D.who.size} NYC members</button>${lawSource(D)}`;
+}
+// the full view: topics and trends, every member, every bill
+const LD = {k:'cc', view:'topics', topic:'', who:'', status:'', q:'', sort:1, dir:-1, rows:[]};
+async function openLaws(spec) {
+  const [k, view, topic, who] = spec.split(':'); Object.assign(LD, {k:LAWMAKERS.includes(k) ? k : 'cc', view:['topics','members','bills','no'].includes(view) ? view : 'topics', topic:topic || '', who:who || '', status:'', q:'', sort:1, dir:-1});
+  if (!$('#lawsDlg').open) $('#lawsDlg').showModal();
+  await drawLaws(); $('#lawsBody').scrollTop = 0;
+}
+async function drawLaws() {
+  state.laws = [LD.k, LD.view, LD.topic, LD.who].join(':').replace(/:+$/, ''); writeHash();
+  const body = $('#lawsBody'), k = LD.k; $('#lawsNav').innerHTML = `<div class="topics" role="group" aria-label="Which body">${LAWMAKERS.map(x => `<button type="button" aria-pressed="${x === k}" data-lb="${x}">${HOUSE[x]}</button>`).join('')}</div><div class="chips">${[['topics','Topics'],['members','Members'],['bills','Find a bill']].map(([v, t]) => `<button type="button" class="chip" aria-pressed="${v === LD.view || v === 'bills' && LD.view === 'no'}" data-lv="${v}">${t}</button>`).join('')}</div>`;
+  $$('#lawsNav [data-lb]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {k:b.dataset.lb, topic:'', who:'', status:'', view:LD.view === 'no' ? 'bills' : LD.view, sort:1, dir:-1}); drawLaws(); }));
+  $$('#lawsNav [data-lv]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {view:b.dataset.lv, topic:'', who:'', status:'', q:'', sort:1, dir:-1}); drawLaws(); }));
+  let D; try { D = await loadLaws(k); if (k !== 'cc' && D.bills.length < 100 && D.sessions[1]) D = await loadLaws(k, D.sessions[1]); } catch (e) { body.innerHTML = '<p class="caption">Bills didn’t load. Try again in a minute.</p>'; $('#lawsNote').textContent = ''; return; }
+  if (k !== LD.k) return;
+  $('#lawsNote').textContent = `${k === 'cc' ? 'City Council' : 'NYC members of the ' + HOUSE[k]}, ${D.label}. Updated ${shortDay(D.updated.slice(0, 10))}.`;
+  ({topics:lawTopics, members:lawMembers, bills:lawBills, no:lawBills})[LD.view](D, body);
+}
+function lawTopics(D, el) {
+  const end = new Date(D.updated.slice(0, 10) + 'T12:00'), back = n => { const d = new Date(end); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }, a = back(90), b0 = back(180);
+  const R = D.topics.map((t, i) => { const B = D.bills.filter(b => b[7] === i); return {t, i, n:B.length, law:B.filter(b => b[4] === 'l').length, now:B.filter(b => b[5] > a).length, was:B.filter(b => b[5] > b0 && b[5] <= a).length}; }).filter(r => r.t !== 'Not assigned').sort((x, y) => y.n - x.n);
+  const moving = R.some(r => r.now) && b0 >= D.start, up = moving ? R.filter(r => r.now - r.was >= 3).sort((x, y) => (y.now - y.was) - (x.now - x.was)).slice(0, 3) : [];
+  const S = tally(D.bills, 4), open = D.votes.filter(v => !v[3].length).length, max = R.length ? R[0].n : 1;
+  LD.rows = [['topic','bills','became_law','filed_past_90_days','filed_90_days_before'], ...R.map(r => [r.t, r.n, r.law, r.now, r.was])];
+  el.innerHTML = `<p class="lead">${fmt(D.bills.length)} bills so far. ${counted(S.get('l') || 0, 'bill')} became law${S.get('b') ? ` and ${fmt(S.get('b'))} ${D.k === 'cc' ? 'more passed and wait on the mayor' : 'more passed both houses'}` : ''}.${D.votes.length ? ` Nobody voted no on ${fmt(open)} of the ${fmt(D.votes.length)} bills that came to a full vote.` : ''}</p>
+    ${up.length ? `<p class="lead"><b>Getting more attention:</b> ${up.map(r => `${esc(r.t)} (${fmt(r.now)} new bills in the past 90 days, ${fmt(r.was)} in the 90 before)`).join('; ')}.</p>` : ''}
+    <div class="tablewrap"><table class="list laws"><thead><tr><th>Topic</th><th>Bills</th><th>Became law</th>${moving ? '<th>New, past 90 days</th><th>90 days before</th>' : ''}</tr></thead><tbody>${R.map(r => `<tr><td><button type="button" class="link" data-tp="${r.i}">${esc(r.t)}</button><i class="mini" style="width:${r.n / max * 100}%"></i></td><td>${fmt(r.n)}</td><td>${fmt(r.law)}</td>${moving ? `<td>${fmt(r.now)}</td><td>${fmt(r.was)}</td>` : ''}</tr>`).join('')}</tbody></table></div><p class="caption">A bill’s topic is the committee it was sent to.</p>`;
+  el.querySelectorAll('[data-tp]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {view:'bills', topic:b.dataset.tp}); drawLaws(); }));
+}
+function lawMembers(D, el) {
+  const cc = D.k === 'cc', passed = D.k === 'ad' ? 'Passed the Assembly' : 'Passed the Senate';
+  const H = cc ? ['Member','Bills they lead','Became law','Signed on to','Voted no','Absent or abstained'] : ['Member','Bills they lead',passed,'Became law'];
+  const R = [...D.who.keys()].map(d => { const W = memberWork(D, d), S = tally(W.led, 4), g = s => S.get(s) || 0; return [REPS[D.k][String(d)].name, W.led.length, ...(cc ? [g('l'), W.signed.length, W.no.length, W.none.length] : [g('p') + g('b') + g('l') + g('v'), g('l')]), d]; });
+  const c = LD.sort, last = R.length ? R[0].length - 1 : 0; R.sort((a, b) => (c ? a[c] - b[c] : a[0].localeCompare(b[0])) * LD.dir || a[last] - b[last]);
+  LD.rows = [['member', ...H.slice(1).map(h => slug(h).replace(/-/g, '_')), 'district'], ...R];
+  el.innerHTML = `<p class="caption">These count bills and votes. They don’t rate anyone. Members who joined midway have shorter records.</p><div class="tablewrap"><table class="list laws"><thead><tr>${H.map((h, i) => `<th aria-sort="${i === c ? (LD.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" class="link" data-so="${i}">${h}${i === c ? (LD.dir < 0 ? ' ▾' : ' ▴') : ''}</button></th>`).join('')}</tr></thead><tbody>${R.map(r => `<tr><td><button type="button" class="link" data-mb="${r[last]}">${esc(r[0])}</button><div class="caption">District ${r[last]}</div></td>${r.slice(1, last).map(x => `<td>${fmt(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  el.querySelectorAll('[data-so]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.so; LD.dir = i === LD.sort ? -LD.dir : i ? -1 : 1; LD.sort = i; lawMembers(D, el); }));
+  el.querySelectorAll('[data-mb]').forEach(b => b.addEventListener('click', () => goWork(D.k, +b.dataset.mb)));
+}
+function lawBills(D, el) {
+  const lab = lawStatus(D.k), no = LD.view === 'no', opt = (v, t, on) => `<option value="${esc(v)}"${String(v) === String(on) ? ' selected' : ''}>${esc(t)}</option>`, used = new Set(D.bills.map(b => b[4]));
+  el.innerHTML = `<div class="lawfilters"><input type="search" class="field" id="lawQ" placeholder="Word in the title, bill number or sponsor" aria-label="Find a bill" value="${esc(LD.q)}">
+    <select class="field" id="lawT" aria-label="Topic">${opt('', 'Every topic', LD.topic)}${D.topics.map((t, i) => [t, i]).sort((a, b) => a[0].localeCompare(b[0])).map(([t, i]) => opt(i, t, LD.topic)).join('')}</select>
+    <select class="field" id="lawS" aria-label="Status">${opt('', 'Any status', LD.status)}${LAW_ORDER.filter(s => used.has(s)).map(s => opt(s, lab[s], LD.status)).join('')}</select>
+    <select class="field" id="lawW" aria-label="Member">${opt('', 'Every member', LD.who)}${[...D.who.keys()].sort((a, b) => a - b).map(d => opt(d, `${REPS[D.k][String(d)].name}, ${d}`, LD.who)).join('')}</select></div><div id="lawHits"></div>`;
+  const text = (X, b) => norm(`${b[1]} ${b[0]} ${b[2] >= 0 ? X.people[b[2]] : ''}`);
+  let turn = 0;
+  const pool = no ? memberWork(D, LD.who).no.map(v => D.bills[v[0]]) : D.bills;
+  const run = () => {
+    const words = norm(LD.q).split(/\s+/).filter(Boolean), me = new Set(D.who.get(+LD.who) || []);
+    const R = pool.filter(b => (LD.topic === '' || b[7] === +LD.topic) && (!LD.status || b[4] === LD.status) && (!LD.who || no || me.has(b[2])) && words.every(w => text(D, b).includes(w))).sort((a, b) => b[5].localeCompare(a[5]) || b[0].localeCompare(a[0]));
+    LD.rows = [['bill','title','lead_sponsor','other_sponsors','status','filed','last_action','topic','link'], ...R.map(b => [b[0], b[1], b[2] >= 0 ? D.people[b[2]] : '', D.k === 'cc' ? b[3].length : '', lab[b[4]], b[5], b[6], D.topics[b[7]], billUrl(D, b)])];
+    $('#lawHits').innerHTML = `<p class="caption">${no ? `${esc(REPS.cc[LD.who].name)} voted no on ${counted(R.length, 'bill')}.` : R.length ? counted(R.length, 'bill') : `No ${HOUSE[D.k]} bills match.`}${R.length > 100 ? ' Showing the newest 100.' : ''}</p><ul class="bills">${R.slice(0, 100).map(b => billRow(D, b, true)).join('')}</ul><p class="caption" id="lawElse"></p>`;
+    // the same words in the other two houses, so a topic the Council doesn't handle still leads somewhere
+    const t = ++turn; if (words.length && !no) Promise.all(LAWMAKERS.filter(k => k !== D.k).map(k => loadLaws(k).then(X => [k, X.bills.filter(b => words.every(w => text(X, b).includes(w))).length]).catch(() => null))).then(L => { const el = $('#lawElse'); if (t !== turn || !el) return; const hit = L.filter(x => x && x[1]); el.innerHTML = hit.length ? `The same words: ${hit.map(([k, c]) => `<button type="button" class="link" data-lx="${k}">${fmt(c)} in the ${HOUSE[k]}</button>`).join(', ')}` : ''; el.querySelectorAll('[data-lx]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {k:b.dataset.lx, topic:'', who:'', status:''}); drawLaws(); })); });
+  };
+  $('#lawQ').addEventListener('input', e => { LD.q = e.target.value; run(); });
+  $('#lawT').addEventListener('change', e => { LD.topic = e.target.value; run(); }); $('#lawS').addEventListener('change', e => { LD.status = e.target.value; run(); });
+  $('#lawW').addEventListener('change', e => { LD.who = e.target.value; if (no) { LD.view = 'bills'; drawLaws(); } else run(); });
+  run();
+}
+async function goWork(k, d) { if ($('#lawsDlg').open) $('#lawsDlg').close(); await focusPlace(k, d, {zoom:true, keepAddr:true, keepHood:true}); state.tab = 'work'; await renderSheet(); if (NARROW()) $('#sheetTabs').scrollIntoView({block:'start'}); }
+document.addEventListener('click', e => { const w = e.target.closest('[data-work]'), l = e.target.closest('[data-lawdlg]'); if (w) { const [k, d] = w.dataset.work.split(':'); goWork(k, +d); } else if (l) openLaws(l.dataset.lawdlg); });
+$('#lawsDlg').addEventListener('close', () => { state.laws = null; writeHash(); });
+$('#lawsBtn').addEventListener('click', () => openLaws('cc:topics'));
+$('#lawsDl').addEventListener('click', () => saveCsv(`nyc_${LD.k === 'cc' ? 'city_council' : LD.k === 'ad' ? 'state_assembly' : 'state_senate'}_${LD.view === 'no' ? 'no_votes' : LD.view}.csv`, LD.rows));
+
 // ---------- downloads ----------
 const COLS21 = ['total','active','inactive'].flatMap(s => [...PARTIES, 'total'].map(p => `${p}_${s}`));
 const csvEsc = x => { const s = x == null ? '' : String(x); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -1751,7 +1874,8 @@ function topicMatches(t) {
     if (cand) races.push([{g:'Races', label:`${cand}`, sub:`${title} · ${ELSHORT[eid]}`, run:() => pickRace(eid, cid, 'share', cand)}, 4 + Math.log10(ballots + 1)]);
     else { const s = score(title); if (s > 1) races.push([{g:'Races', label:title, sub:ELSHORT[eid], run:() => pickRace(eid, cid, 'lead')}, s + Math.log10(ballots + 1) / 3]); }
   }
-  return [...hits.filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).slice(0, 4), ...races.sort((a, b) => b[1] - a[1]).slice(0, 4)].map(([it]) => it);
+  const bills = [{g:'Bills', label:`Bills about “${t}”`, sub:'City Council, State Assembly and State Senate', run:() => { openLaws('cc:bills').then(() => { LD.q = t; drawLaws(); }); }}];
+  return [...hits.filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).slice(0, 4), ...races.sort((a, b) => b[1] - a[1]).slice(0, 4)].map(([it]) => it).concat(HOODX || hoodsFailed ? bills : []);
 }
 function renderSuggest(items, note) {
   qItems = items; qActive = items.length ? 0 : -1;
@@ -1766,7 +1890,7 @@ function renderSuggest(items, note) {
 function pick(i) { const it = qItems[i]; if (!it) return; qList.hidden = true; q.setAttribute('aria-expanded', 'false'); q.blur(); if (it.g !== 'Addresses') q.value = ''; it.run(); }
 q.addEventListener('input', () => {
   const text = q.value.trim(); clearTimeout(qTimer); if (qAbort) qAbort.abort();
-  if (!HOODX && text) loadHoods().then(() => { if (q.value.trim() === text && document.activeElement === q) q.dispatchEvent(new Event('input')); }).catch(() => {});
+  if (!HOODX && text) loadHoods().then(() => { if (q.value.trim() === text && document.activeElement === q) q.dispatchEvent(new Event('input')); }).catch(() => { hoodsFailed = true; });
   const pm = placeMatches(text), local = [...pm.filter(p => p.g === 'Places'), ...hoodMatches(text), ...pm.filter(p => p.g !== 'Places'), ...topicMatches(text)];
   const looksAddress = text.length >= 4 && /\d/.test(text) && /[a-z]/i.test(text) && !LEVEL_WORDS.some(([re]) => re.test(text));
   if (!looksAddress) { renderSuggest(local); return; }
@@ -1793,7 +1917,7 @@ q.addEventListener('keydown', e => {
   else if (e.key === 'Escape') qList.hidden = true;
 });
 q.addEventListener('blur', () => setTimeout(() => { if (document.activeElement === q) return; qList.hidden = true; q.setAttribute('aria-expanded', 'false'); }, 150));
-q.addEventListener('focus', () => { if (q.value.trim() && !state.addr) q.dispatchEvent(new Event('input')); });
+q.addEventListener('focus', () => { loadHoods().catch(() => {}); if (q.value.trim() && !state.addr) q.dispatchEvent(new Event('input')); });
 
 // ---------- dialogs, share, theme ----------
 $$('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
@@ -1864,4 +1988,5 @@ const net = navigator.connection || {};
 if (!net.saveData && !/2g|3g/.test(net.effectiveType || '')) idle(async () => {
   for (const get of [loadCensus, loadDoors, loadEds, ...(POLLS_ON ? [loadPolls] : [])]) { try { await get(); } catch (e) { return; } }   // one at a time, so a tap never waits behind these
 });
+if (state.laws) openLaws(state.laws);
 })();

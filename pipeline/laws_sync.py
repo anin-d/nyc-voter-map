@@ -1,0 +1,123 @@
+"""What lawmakers are doing, straight from the two official APIs. Runs every night in GitHub Actions; nothing here is typed by hand.
+
+City Council: Legistar Web API (webapi.legistar.com/v1/nyc). Key: LEGISTAR_TOKEN, from council.nyc.gov/legislation/api
+State Senate and Assembly: Open Legislation (legislation.nysenate.gov/api/3). Key: OPENLEG_KEY, from legislation.nysenate.gov
+Out: <folder>/cc.json, ad_<session>.json, sd_<session>.json, index.json, and cc_cache.json (what the Council API already told us).
+
+Rules that came from reading how the APIs behave:
+- Legistar gives sponsors one bill at a time. Only sponsors of the bill's current version count, and the lead sponsor is the one
+  with no sequence number. Files starting with T are drafts. Unchanged bills are reused, except on Sundays, when all are asked again.
+- A state bill replaced by its twin in the other house ("substituted") takes the twin's outcome.
+- Reasons for missing a vote (medical, parental, bereavement) are never saved. A vote is yes, no, or neither.
+Run: LEGISTAR_TOKEN=... OPENLEG_KEY=... python3 pipeline/laws_sync.py out/laws
+"""
+import datetime as dt, json, os, random, re, sys, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEG = os.environ.get('LEGISTAR_BASE', 'https://webapi.legistar.com/v1/nyc'); OL = os.environ.get('OPENLEG_BASE', 'https://legislation.nysenate.gov/api/3')
+TERM = '2026-01-01'   # this City Council term
+SMALL = {'and', 'of', 'the', 'to', 'on', 'for', 'in', 'with'}
+
+def get(base, path, params, key):
+    """GET JSON. Never prints the address, because the key is part of it."""
+    url = f'{base}{path}?{urllib.parse.urlencode({**params, **key})}'
+    for n in range(6):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'opennyc.us nightly sync', 'Accept': 'application/json'}), timeout=90) as r: return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or n == 5: raise SystemExit(f'{path} answered {e.code}' + (': the key was refused' if e.code in (401, 403) else ''))
+            time.sleep(float(e.headers.get('Retry-After') or 2 ** n) + random.random())
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            if n == 5: raise SystemExit(f'{path} did not answer: {type(e).__name__}')
+            time.sleep(2 ** n + random.random())
+tidy = lambda s: ' '.join(s.split())
+day = lambda s: (s or '')[:10] if (s or '') > '1900' else ''
+def title_case(s): return ' '.join(w if i and w in SMALL else re.sub(r'(^|[-/])([a-z])', lambda m: m[1] + m[2].upper(), w) for i, w in enumerate(s.lower().split()))
+class Index:
+    def __init__(s): s.a, s.d = [], {}
+    def __call__(s, k):
+        if k not in s.d: s.d[k] = len(s.a); s.a.append(k)
+        return s.d[k]
+def save(folder, name, d, old_floor=True):
+    p = f'{folder}/{name}'
+    if old_floor and os.path.exists(p):
+        was = len(json.load(open(p))['bills'])
+        if len(d['bills']) < was * .95: raise SystemExit(f'{name}: {len(d["bills"])} bills, was {was}. Not saving.')
+    json.dump(d, open(p + '.new', 'w'), separators=(',', ':'), ensure_ascii=False); os.replace(p + '.new', p)
+    print(f'{name}: {len(d["bills"]):,} bills, {sum(b[4] == "l" for b in d["bills"]):,} became law')
+
+# ---------- City Council ----------
+CC_STATUS = {'Enacted': 'l', "Enacted (Mayor's Desk for Signature)": 'b', 'Vetoed': 'v', 'Withdrawn': 'x', 'Filed': 'x', 'Filed (End of Session)': 'x', 'Committee': 'c', 'Introduced': 'c',
+             'Reported from Committee': 'h', 'Laid Over in Committee': 'h', 'General Orders Calendar': 'h', 'Approved': 'b', 'Adopted': 'b', 'Disapproved': 'x', 'Received, Ordered, Printed and Filed': 'x'}
+def council(folder, now):
+    key = {'token': os.environ['LEGISTAR_TOKEN']}; ask = lambda path, **q: get(LEG, path, q, key)
+    cpath = f'{folder}/cc_cache.json'; cache = json.load(open(cpath)) if os.path.exists(cpath) else {}
+    M, skip = [], 0
+    while True:
+        page = ask('/matters', **{'$filter': f"MatterTypeName eq 'Introduction' and MatterIntroDate ge datetime'{TERM}'", '$orderby': 'MatterId', '$top': 1000, '$skip': skip}); M += page; skip += 1000
+        if len(page) < 1000: break
+    M = [m for m in M if not m['MatterFile'].startswith('T')]
+    if len({m['MatterId'] for m in M}) != len(M): raise SystemExit('Council: the same bill came back twice')
+    def one(m):
+        i, stamp = str(m['MatterId']), m['MatterLastModifiedUtc']; c = cache.get(i)
+        if c and c['stamp'] == stamp and (now.weekday() != 6 or m['MatterStatusName'] == 'Enacted'): return i, c
+        sp = [s for s in ask(f'/matters/{i}/sponsors') if s['MatterSponsorMatterVersion'] == m['MatterVersion'] and s.get('MatterSponsorName')]
+        sp.sort(key=lambda s: s['MatterSponsorSequence'] or 0); votes = []
+        # bills waiting for the mayor have been voted on but have no passed date yet, so go by status too
+        if CC_STATUS.get(m['MatterStatusName']) in ('l', 'b', 'v') or day(m['MatterPassedDate']):
+            for h in ask(f'/matters/{i}/histories'):
+                if h['MatterHistoryActionBodyName'] == 'City Council' and h['MatterHistoryPassedFlagName'] and h['MatterHistoryActionId'] not in (27, 53, 5014, 5023):
+                    V = ask(f"/eventitems/{h['MatterHistoryId']}/votes")
+                    if V: votes.append([day(h['MatterHistoryActionDate'])] + [[tidy(v['VotePersonName']) for v in V if f(v['VoteValueName'])] for f in (lambda x: x == 'Affirmative', lambda x: x == 'Negative', lambda x: x not in ('Affirmative', 'Negative'))])
+        return i, {'stamp': stamp, 'sponsors': list(dict.fromkeys(tidy(s['MatterSponsorName']) for s in sp if not re.search(r'in conjunction|by request', s['MatterSponsorName'], re.I))), 'votes': votes}
+    with ThreadPoolExecutor(4) as ex: cache = dict(ex.map(one, M))
+    P, T, bills, votes, odd = Index(), Index(), [], [], set()
+    for m in sorted(M, key=lambda m: (m['MatterIntroDate'], m['MatterFile'])):
+        c = cache[str(m['MatterId'])]; s = CC_STATUS.get(m['MatterStatusName'])
+        if s is None: odd.add(m['MatterStatusName']); s = 'c'
+        topic = re.sub(r'^(Sub)?[Cc]ommittee (on|to) |^Task Force to ', '', m['MatterBodyName']); topic = 'Not assigned' if topic in ('City Council', 'Administration', 'Committee of the Whole') else topic
+        who = [P(n) for n in c['sponsors']]
+        for v in c['votes']: votes.append([len(bills), v[0]] + [[P(n) for n in g] for g in v[1:]])
+        bills.append([m['MatterFile'], (m['MatterName'] or m['MatterTitle']).strip().rstrip('.'), who[0] if who else -1, who[1:], s, day(m['MatterIntroDate']), day(m['MatterEnactmentDate']) or day(m['MatterPassedDate']) or day(m['MatterAgendaDate']), T(topic), m['MatterId']])
+    if odd: print('Council statuses this script has not seen before, shown as in committee:', odd)
+    json.dump(cache, open(cpath, 'w'), separators=(',', ':'), ensure_ascii=False)
+    save(folder, 'cc.json', {'body': 'cc', 'label': 'this Council term, since January 2026', 'start': TERM, 'updated': now.isoformat(timespec='minutes'), 'people': P.a, 'dist': [None] * len(P.a), 'topics': T.a, 'bills': bills, 'votes': votes})
+
+# ---------- State Legislature ----------
+def outcome(b, by, depth=0):
+    sub = b.get('substitutedBy')
+    if sub and depth < 3 and sub['basePrintNo'] in by: return outcome(by[sub['basePrintNo']], by, depth + 1)
+    st = b['status']['statusType']; past = {m['statusType'] for m in (b.get('milestones') or {}).get('items', [])} | {st}; own = 'PASSED_ASSEMBLY' if b['billType']['chamber'] == 'ASSEMBLY' else 'PASSED_SENATE'
+    if b.get('signed') or st in ('SIGNED_BY_GOV', 'POCKET_APPROVAL'): return 'l'
+    if st in ('VETOED', 'STRICKEN', 'LOST'): return {'VETOED': 'v'}.get(st, 'x')
+    if st == 'DELIVERED_TO_GOV' or {'PASSED_ASSEMBLY', 'PASSED_SENATE'} <= past: return 'b'
+    return 'p' if own in past else 'h' if st in ('ASSEMBLY_FLOOR', 'SENATE_FLOOR') else 'c'
+def state(folder, session, now):
+    key = {'key': os.environ['OPENLEG_KEY']}; A, off = [], 1
+    while True:
+        r = get(OL, f'/bills/{session}', {'limit': 1000, 'offset': off}, key); A += r['result']['items']
+        if not r['result']['items'] or r['offsetEnd'] >= r['total']: break
+        off = r['offsetEnd'] + 1; time.sleep(.2)
+    by = {b['basePrintNo']: b for b in A if not b['billType']['resolution']}
+    mem = json.load(open(f'{ROOT}/site/data/districts.topo.json'))['members']
+    for lvl, ch, col in (('ad', 'ASSEMBLY', 1), ('sd', 'SENATE', 2)):
+        nyc = {m[col] for m in mem.values()}; P, T, bills = Index(), Index(), []
+        for b in sorted(by.values(), key=lambda b: (b['publishedDateTime'] or '', b['basePrintNo'])):
+            w = (b.get('sponsor') or {}).get('member')
+            if b['billType']['chamber'] != ch or not w or w['districtCode'] not in nyc: continue
+            coms = [m['committeeName'] for m in (b.get('milestones') or {}).get('items', []) + [b['status']] if m.get('committeeName') and m['statusType'] == f'IN_{ch}_COMM']
+            topic = next((c for c in coms if c != 'RULES'), coms[0] if coms else None)
+            bills.append([b['basePrintNo'], b['title'].strip().rstrip('.'), P((w['fullName'], w['districtCode'])), [], outcome(b, by), day(b['publishedDateTime']), day(b['status']['actionDate']), T(title_case(topic) if topic else 'Not assigned'), b['basePrintNo']])
+        save(folder, f'{lvl}_{session}.json', {'body': lvl, 'session': session, 'label': f'the {session} to {session + 1} session', 'start': f'{session}-01-01', 'updated': now.isoformat(timespec='minutes'), 'people': [p[0] for p in P.a], 'dist': [p[1] for p in P.a], 'topics': T.a, 'bills': bills, 'votes': []})
+
+def main():
+    folder = sys.argv[1] if len(sys.argv) > 1 else f'{ROOT}/out/laws'; os.makedirs(folder, exist_ok=True)
+    now = dt.datetime.fromisoformat(os.environ['LAWS_NOW']) if os.environ.get('LAWS_NOW') else dt.datetime.now(dt.timezone.utc)
+    if os.environ.get('LEGISTAR_TOKEN'): council(folder, now)
+    if os.environ.get('OPENLEG_KEY'):
+        s = now.year - (now.year % 2 == 0); state(folder, s, now)
+        # governors sign and veto the last session's bills into the new year, and new members have no record yet
+        if now.year == s and now.month <= 3 or not os.path.exists(f'{folder}/ad_{s - 2}.json') and now.year == s: state(folder, s - 2, now)
+    ses = sorted((int(f[3:7]) for f in os.listdir(folder) if re.fullmatch(r'ad_\d{4}\.json', f)), reverse=True)
+    json.dump({'updated': now.isoformat(timespec='minutes'), 'cc': os.path.exists(f'{folder}/cc.json'), 'sessions': ses}, open(f'{folder}/index.json', 'w'))
+if __name__ == '__main__': main()

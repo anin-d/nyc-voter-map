@@ -1,0 +1,41 @@
+# Every night: what the City Council, State Assembly and State Senate did, from their official APIs.
+# Needs two repository secrets: LEGISTAR_TOKEN (council.nyc.gov/legislation/api) and OPENLEG_KEY (legislation.nysenate.gov).
+# Results go to the live-data branch, which holds one commit that is replaced each night. No site deploy is needed.
+name: Refresh bills and votes
+on:
+  schedule:
+    - cron: '41 8 * * *'   # 08:41 UTC, before 5 a.m. in New York
+  workflow_dispatch:
+  push:
+    paths: ['pipeline/laws_sync.py', '.github/workflows/lawmakers.yml']
+permissions:
+  contents: write
+concurrency:
+  group: lawmakers
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Get last night's files
+        run: |
+          mkdir -p live
+          if git fetch --depth 1 origin live-data; then git archive FETCH_HEAD | tar -x -C live; fi
+      - name: Ask the two APIs what changed
+        env:
+          LEGISTAR_TOKEN: ${{ secrets.LEGISTAR_TOKEN }}
+          OPENLEG_KEY: ${{ secrets.OPENLEG_KEY }}
+        run: |
+          if [ -z "$LEGISTAR_TOKEN$OPENLEG_KEY" ]; then echo "::error::Add LEGISTAR_TOKEN and OPENLEG_KEY under Settings, Secrets and variables, Actions"; exit 1; fi
+          python pipeline/laws_sync.py live/laws
+      - name: Publish
+        run: |
+          cd live
+          git init -q -b live-data && git add laws
+          git -c user.name="laws-bot" -c user.email="laws-bot@users.noreply.github.com" commit -qm "Bills and votes $(date -u +%Y-%m-%d)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" live-data

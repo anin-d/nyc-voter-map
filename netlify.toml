@@ -18,3 +18,9 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Bills and votes refresh every night on the live-data branch, so the site stays current without a new deploy
+[[redirects]]
+  from = "/live/*"
+  to = "https://raw.githubusercontent.com/anin-d/nyc-voter-map/live-data/:splat"
+  status = 200

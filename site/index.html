@@ -29,8 +29,9 @@
       <ul id="qList" class="suggest" role="listbox" hidden></ul>
     </div>
     <div class="top-actions">
+      <button class="btn ghost" id="lawsBtn" type="button">Lawmakers</button>
       <button class="btn ghost" id="shareBtn" type="button">Copy link</button>
-      <button class="btn ghost" id="aboutBtn" type="button">About the data</button>
+      <button class="btn ghost" id="aboutBtn" type="button"><span class="wide-only">About the data</span><span class="narrow-only">About</span></button>
     </div>
   </header>
 
@@ -101,6 +102,19 @@
   </div>
 </dialog>
 
+<dialog id="lawsDlg" class="dlg wide" aria-labelledby="lawsTitle">
+  <div class="dlg-head">
+    <h2 id="lawsTitle">What lawmakers are working on</h2>
+    <button class="x" type="button" data-close aria-label="Close">×</button>
+  </div>
+  <div class="lawsnav" id="lawsNav"></div>
+  <div class="dlg-body" id="lawsBody"></div>
+  <div class="dlg-foot">
+    <span class="caption" id="lawsNote"></span>
+    <button class="btn" id="lawsDl" type="button">Download this list</button>
+  </div>
+</dialog>
+
 <dialog id="aboutDlg" class="dlg" aria-labelledby="aboutTitle">
   <div class="dlg-head">
     <h2 id="aboutTitle">About the data</h2>
@@ -118,6 +132,7 @@
       <li><b>Homes:</b> NYC Department of City Planning, PLUTO 26v2 tax lots; NYC Open Data building footprints; NYCHA development boundaries and Development Data Book.</li>
       <li><b>Neighborhood conditions:</b> pulled from NYC Open Data’s API each week: 311 service requests, HPD housing code violations, marshals’ evictions and NYPD complaints. <span id="condWindows"></span></li>
       <li><b>Representatives:</b> council.nyc.gov, nyassembly.gov, nysenate.gov and the Clerk of the U.S. House, checked against certified winners and OpenStates.</li>
+      <li><b>Bills and votes:</b> the New York City Council’s Legistar API and the New York State Senate’s Open Legislation API, which covers both houses. Updated every night.</li>
       <li><b>Money:</b> NYC Council expense funding disclosure for fiscal year 2027; NYC Campaign Finance Board 2025 contributions; Federal Election Commission individual contributions for 2025 to 2026.</li>
       <li><b>Lines:</b> NYC Department of City Planning election district releases and district lines. <b>Address search:</b> NYC Planning Labs GeoSearch. <b>Basemap:</b> Esri.</li>
     </ul>
@@ -139,6 +154,12 @@
 
     <h3>Representatives</h3>
     <p>Representatives come from each body’s official roster, last checked December 27, 2026, and are compared with the certified winners and with OpenStates. Six seats changed hands between general elections: Council District 3, Assembly Districts 36 and 74, and Senate Districts 12, 22 and 47. New terms start January 1, 2027 for the State Senate and Assembly and January 3 for Congress, and each profile switches to the certified winner on that day. For your poll site, check <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>
+
+    <h3>Bills and votes</h3>
+    <p>A member leads a bill when they are its first sponsor. City Council numbers cover local laws filed since January 1, 2026, not resolutions, and votes are the final ones by the full Council. State numbers cover bills in the current two-year session, and a state bill replaced by its twin in the other house takes the twin’s outcome. State votes aren’t shown. A bill’s topic is the committee it was sent to. The site counts absences and abstentions together and doesn’t show the reason.</p>
+
+    <h3>Neighborhoods</h3>
+    <p>Neighborhood names and areas come from the Department of City Planning. Each area is made of whole census tracts, and the share of residents in each district is counted from 2020 Census blocks. A name City Planning groups with others shows the whole group. Neighborhoods have no legal borders.</p>
 
     <h3>Money</h3>
     <p>Council discretionary funding is every designation in the Council’s fiscal year 2027 disclosure, credited to the sponsoring member’s district. Speaker’s initiatives, borough delegations and citywide initiatives are kept separate. Donations are by the donor’s ZIP code, using the health department’s ZIP areas. City races are net of refunds. Federal totals count each gift once, under the committee that received it, including gifts made through ActBlue and WinRed. The FEC only lists donors who give a committee more than $200 in the cycle.</p>

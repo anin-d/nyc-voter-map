@@ -86,6 +86,13 @@ with `--check` first: it rebuilds the published tables from the roll already on 
 `pipeline/audit_roll.py`, which compares the result with the State Board's separate legislative district tables. Keep the old
 roll as `site/data/roll_<date>.json` when an election on the site was measured against it.
 
+### Bills and votes update themselves
+
+`.github/workflows/lawmakers.yml` runs `pipeline/laws_sync.py` every night. It asks the City Council's Legistar API and the State
+Senate's Open Legislation API (which covers both houses) and puts the answers on the `live-data` branch. The site reads them at
+`/live/laws/`, so no deploy is needed. It needs two GitHub Actions secrets, `LEGISTAR_TOKEN` and `OPENLEG_KEY`.
+`bash tests/laws_test.sh <copy of jehiah/nyc_legislation>` tests the job against a stand-in, with made-up state bills.
+
 ### Neighborhood conditions update themselves
 
 `pipeline/conditions_build.py` needs no downloads. It asks NYC Open Data's API how current each source is, takes the
