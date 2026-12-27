@@ -143,7 +143,7 @@ def main():
         # governors sign and veto the last session's bills into the new year, and new members have no record yet
         if now.year == s and (now.month <= 3 or not os.path.exists(f'{folder}/ad_{s - 2}.json')): state(folder, s - 2, now)
     for name, var, fn in (('City Council', 'LEGISTAR_TOKEN', lambda: council(folder, now)), ('State Legislature', 'OPENLEG_KEY', both_houses)):
-        if secret(var): print(f'{name}: key has {len(secret(var))} characters'); part(name, fn)
+        if secret(var): part(name, fn)
     ses = sorted((int(f[3:7]) for f in os.listdir(folder) if re.fullmatch(r'ad_\d{4}\.json', f)), reverse=True)
     json.dump({'updated': now.isoformat(timespec='minutes'), 'cc': os.path.exists(f'{folder}/cc.json'), 'sessions': ses}, open(f'{folder}/index.json', 'w'))
     # one bad night is a note; three days without fresh numbers is a failure worth an email
