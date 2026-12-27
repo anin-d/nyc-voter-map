@@ -9,7 +9,7 @@
    "type": "num",
    "num": "cvap",
    "col": "eligible_voters_cvap",
-   "desc": "Citizens 18 and over: the Census Bureau’s official citizen voting-age population (CVAP special tabulation, 2020–2024), by block group."
+   "desc": "Citizens 18 and over. Census Bureau estimate, 2020 to 2024."
   },
   {
    "k": "reg",
@@ -18,7 +18,7 @@
    "label": "Active voters per 100 eligible",
    "type": "reg",
    "col": "active_voters_per_100_eligible",
-   "desc": "Active registered voters (Feb 2026) for every 100 eligible voters (official CVAP, 2020–2024). Low numbers point to unregistered eligible voters."
+   "desc": "Active registered voters (February 2026) for every 100 citizens 18 and over (Census, 2020 to 2024). Low numbers point to people who can vote but aren’t registered."
   },
   {
    "k": "pop",

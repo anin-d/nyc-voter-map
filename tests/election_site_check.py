@@ -46,6 +46,7 @@ with sync_playwright() as p:
         r = R[lvl][str(d)]
         if r['name'] not in s: miss.append((lvl, d, 'rep'))
         if r.get('next_term', {}).get('new') and f'{r["next_term"]["winner"]} won this seat on November 3, 2026, and takes office January' not in s: miss.append((lvl, d, 'winner note'))
+        if r.get('role_2027') and r['role_2027'] not in s: miss.append((lvl, d, '2027 role'))
         if 'On the ballot' in s or 'Vacant' in s: miss.append((lvl, d, 'old text'))
         if (lvl, d) in (('cd', 7), ('sd', 12), ('ad', 36), ('cc', 3)): shot(pg, f'{lvl}{d}')
     ok(not miss, f'every district race profile shows the certified leader, ballots and representative {miss[:8]}')

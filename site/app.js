@@ -6,9 +6,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmt = n => n == null || !isFinite(n) ? '–' : Math.round(n).toLocaleString('en-US');
 const pf = (n, d = 1) => n == null || !isFinite(n) ? '–' : n.toFixed(d) + '%';
 const usd = n => n == null || !isFinite(n) ? '–' : '$' + fmt(n);
-const money = n => n == null || !isFinite(n) ? '–' : Math.abs(n) >= 1e6 ? '$' + (n / 1e6).toFixed(Math.abs(n) >= 1e7 ? 1 : 2) + 'M' : Math.abs(n) >= 1e4 ? '$' + Math.round(n / 1e3) + 'k' : '$' + fmt(n);
+const money = n => n == null || !isFinite(n) ? '–' : Math.abs(n) >= 1e6 ? '$' + (Math.abs(n) >= 1e7 ? (Math.round(n / 1e5) / 10).toFixed(1) : (Math.round(n / 1e4) / 100).toFixed(2)) + 'M' : Math.abs(n) >= 1e4 ? '$' + Math.round(n / 1e3) + 'k' : '$' + fmt(n);
 const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({1:'st', 2:'nd', 3:'rd'}[n % 10] || 'th'));
 const IN_PREVIEW = !!(window.claude && typeof window.claude.use === 'function');
+const TOUCH = matchMedia('(hover: none)').matches;
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NARROW = () => matchMedia('(max-width:860px)').matches;
 const TODAY = new Date().toLocaleDateString('en-CA', {timeZone:'America/New_York'});
 const longDate = s => new Date(s + 'T12:00:00').toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'});
@@ -125,11 +127,13 @@ const ROLE = {cc:'Council Member', ad:'Assembly Member', sd:'State Senator', cd:
 
 // ---------- data: a small set at start, the rest on demand ----------
 const lazy = {};
-const load = f => lazy[f] || (lazy[f] = fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }));
-let topo, enroll, hoods, labels, reach, spec, REPS, ELIX;
+const load = f => lazy[f] || (lazy[f] = fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }).catch(e => { delete lazy[f]; throw e; }));
+// load once and keep it, but let a failed load be tried again
+const once = make => { let p = null; return () => p || (p = make().catch(e => { p = null; throw e; })); };
+let topo, enroll, hoods, reach, spec, REPS, ELIX;
 try {
-  [topo, enroll, hoods, labels, reach, spec, REPS, ELIX] = await Promise.all(
-    ['nyc.topo.json','enroll.json','hoods.json','labels.json','reach.json','indicators.json','reps.json','results/elections.json'].map(load));
+  [topo, enroll, hoods, reach, spec, REPS, ELIX] = await Promise.all(
+    ['districts.topo.json','enroll.json','hoods.json','reach.json','indicators.json','reps.json','results/elections.json'].map(load));
 } catch (err) {
   $('#loading').textContent = 'The map data didn’t load. Check your connection and reload the page.';
   return;
@@ -138,15 +142,17 @@ try {
 const POLLS_ON = TODAY <= '2026-11-03';
 // a seat with a new winner switches to that person on the day the term starts, until the official roster is loaded again
 for (const k of ['ad','sd','cd']) for (const [d, r] of Object.entries(REPS[k])) {
-  const n = r.next_term; if (n && n.new && TODAY >= n.starts) REPS[k][d] = {name:n.winner, party:n.party, sworn:n.starts};
+  const n = r.next_term; if (n && n.new && TODAY >= n.starts) REPS[k][d] = {name:n.winner, party:n.party, sworn:n.starts, role_2027:r.role_2027};
 }
 const CI = spec.indicators, CIK = Object.fromEntries(CI.map(c => [c.k, c])), RACE = CI.filter(c => c.race);
 const catItems = cat => cat === 'key' ? KEY_SET.map(k => CIK[k]).filter(Boolean) : CI.filter(c => c.cat === cat);
 const EDV = enroll.ed;
 const FEAT = {};
-for (const k of ['ed','cc','ad','sd','cd','boro']) FEAT[k] = topojson.feature(topo, topo.objects[k]).features;
-const EDM = {};
-for (const f of FEAT.ed) { const p = f.properties; EDM[p.id] = {cc:p.cc, ad:p.ad, sd:p.sd, cd:p.cd, boro:p.boro}; }
+for (const k of ['cc','ad','sd','cd','boro']) FEAT[k] = topojson.feature(topo, topo.objects[k]).features;
+const labels = topo.labels, EDM = {};
+for (const [id, [cc, ad, sd, cd, boro]] of Object.entries(topo.members)) EDM[id] = {cc, ad, sd, cd, boro};
+// election district outlines: 4,214 shapes, only needed for that view and for address lookup
+const loadEds = once(() => Promise.all([load('nyc.topo.json'), load('labels.json')]).then(([t, l]) => { FEAT.ed = topojson.feature(t, t.objects.ed).features; labels.ed = l.ed; return true; }));
 if (!EDM[40047] && EDV['40047']) EDM[40047] = {cc:null, ad:40, sd:null, cd:null, boro:'Queens'};
 const ZERO = new Array(21).fill(0);
 const ED_WITH_VOTERS = Object.keys(EDV).length;
@@ -168,9 +174,8 @@ const CITY = new Array(21).fill(0);
 for (const v of Object.values(EDV)) for (let i = 0; i < 21; i++) CITY[i] += v[i];
 
 // census (2 files, 3 MB): loaded after the map is up, or right away when a census view is asked for
-let model = null, cvapModel = null, F = {}, TINFO = {}, TPIECES = new Map(), CEN = null;
-function loadCensus() {
-  return CEN || (CEN = Promise.all([load('census.json'), load('cvap.json')]).then(([cen, cvap]) => {
+let model = null, cvapModel = null, F = {}, TINFO = {}, TPIECES = new Map();
+const loadCensus = once(() => Promise.all([load('census.json'), load('cvap.json')]).then(([cen, cvap]) => {
     model = CityCore.init(cen, spec, EDM);
     cvapModel = CityCore.init(cvap, spec, EDM, {tractOf: a => a.slice(0, 11), popField: 'cvap'});
     F = model.F; TINFO = model.TINFO;
@@ -187,12 +192,10 @@ function loadCensus() {
     }
     return true;
   }));
-}
-let TRACTS = null;
-const loadTracts = () => TRACTS || (TRACTS = Promise.all([load('tracts.topo.json'), load('tract_labels.json'), loadCensus()]).then(([t, tl]) => {
+const loadTracts = once(() => Promise.all([load('tracts.topo.json'), load('tract_labels.json'), loadCensus()]).then(([t, tl]) => {
   FEAT.tract = topojson.feature(t, t.objects[Object.keys(t.objects)[0]]).features; labels.tract = tl; return true; }));
-let DOORS = null, DF = {}, DAGG = null, DCITY = null, DOORS_P = null;
-const loadDoors = () => DOORS_P || (DOORS_P = load('doors.json').then(d => {
+let DOORS = null, DF = {}, DAGG = null, DCITY = null;
+const loadDoors = once(() => load('doors.json').then(d => {
   DF = Object.fromEntries(d.fields.map((f, i) => [f, i]));
   DAGG = {ed:new Map(), tract:new Map(Object.entries(d.tract))};
   for (const k of ['cc','ad','sd','cd','boro']) DAGG[k] = new Map();
@@ -209,10 +212,10 @@ const loadDoors = () => DOORS_P || (DOORS_P = load('doors.json').then(d => {
   DOORS = d; return d;
 }));
 const doorsOf = (lvl, id) => !DAGG ? null : id === '__city' ? DCITY : DAGG[lvl] ? DAGG[lvl].get(id) : null;
-let POLLS = null, POLLS_P = null;
-const loadPolls = () => POLLS_P || (POLLS_P = load('polls.json').then(d => (POLLS = d)));
-let CONDS = null, CF = {}, CAGG = null, CONDS_P = null;
-const loadConds = () => CONDS_P || (CONDS_P = Promise.all([load('conditions.json'), loadDoors()]).then(([d]) => {
+let POLLS = null;
+const loadPolls = once(() => load('polls.json').then(d => (POLLS = d)));
+let CONDS = null, CF = {}, CAGG = null;
+const loadConds = once(() => Promise.all([load('conditions.json'), loadDoors()]).then(([d]) => {
   CF = Object.fromEntries(d.fields.map((f, i) => [f, i]));
   CAGG = {ed:new Map()};
   for (const k of ['cc','ad','sd','cd','boro']) CAGG[k] = new Map();
@@ -229,14 +232,14 @@ const loadConds = () => CONDS_P || (CONDS_P = Promise.all([load('conditions.json
   CAGG.city = city;
   return (CONDS = d);
 }));
-let FUND = null, DON = null, FUND_P = null, DON_P = null;
-const loadFund = () => FUND_P || (FUND_P = load('funding.json').then(d => (FUND = d)));
-const loadDon = () => DON_P || (DON_P = Promise.all([load('donations.json'), load('zips.topo.json')]).then(([d, t]) => {
+let FUND = null, DON = null;
+const loadFund = once(() => load('funding.json').then(d => (FUND = d)));
+const loadDon = once(() => Promise.all([load('donations.json'), load('zips.topo.json')]).then(([d, t]) => {
   DON = d; FEAT.zip = topojson.feature(t, t.objects[Object.keys(t.objects)[0]]).features;
   AGG.zip = new Map(Object.keys(labels.zip || {}).map(z => [z, {id:z, v:ZERO, eds:[]}]));
   return d;
 }));
-async function needLevel(l) { if (l === 'tract') await loadTracts(); if (l === 'zip') await loadDon(); }
+async function needLevel(l) { if (l === 'ed') await loadEds(); if (l === 'tract') await loadTracts(); if (l === 'zip') await loadDon(); }
 
 const BOROFIPS = {'005':'Bronx','047':'Brooklyn','061':'Manhattan','081':'Queens','085':'Staten Island'};
 const tractBoro = t => BOROFIPS[t.slice(2, 5)];
@@ -552,7 +555,8 @@ function levelsFor(m) {
   if (f === 'conditions' || f === 'elections') return ['cc','ad','sd','cd','ed','boro'];
   return ALL_LEVELS;
 }
-(function readHash() {
+const DEFAULT_LINES = ['boro'];
+function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   if (LEVELS[h.get('view')]) state.level = h.get('view');
   if (h.get('color') && validMetric(h.get('color'))) state.metric = h.get('color');
@@ -568,7 +572,9 @@ function levelsFor(m) {
   if (h.get('round') === 'final') state.res.round = 'final';
   if (h.get('place')) { const [l, ...rest] = h.get('place').split(':'); if (LEVELS[l]) state.focus = {lvl:l, id:isId(l, rest.join(':'))}; }
   if (h.get('cmp')) state.cmp[state.level] = h.get('cmp').split(',').map(x => isId(state.level, decodeURIComponent(x))).slice(0, 40);
-})();
+}
+readHash();
+let lastStop = null, lastPush = 0, restoring = false;
 function writeHash() {
   const p = new URLSearchParams();
   p.set('view', state.level); p.set('color', state.metric);
@@ -584,7 +590,11 @@ function writeHash() {
   if (state.polls.size) p.set('polls', [...state.polls].join(','));
   if (state.focus) p.set('place', `${state.focus.lvl}:${state.focus.id}`);
   if (state.cmp[state.level].length) p.set('cmp', state.cmp[state.level].join(','));
-  try { history.replaceState(null, '', '#' + p.toString().replace(/%2C/g, ',').replace(/%3A/g, ':')); } catch (e) {}
+  // a new place, topic, race or district type is a step the Back button can undo; changes within one tap count as one step
+  const stop = ['view','color','e','race','place'].map(k => p.get(k)).join('|'), step = lastStop !== null && stop !== lastStop && !restoring && Date.now() - lastPush > 700;
+  if (step) lastPush = Date.now();
+  lastStop = stop;
+  try { history[step ? 'pushState' : 'replaceState'](null, '', '#' + p.toString().replace(/%2C/g, ',').replace(/%3A/g, ':')); } catch (e) {}
 }
 
 // ---------- what the map shows ----------
@@ -699,12 +709,12 @@ function rankOf(x) {
 
 // ---------- map ----------
 const NYC = [[40.4961, -74.2556], [40.9155, -73.7000]];
-const map = L.map('map', {preferCanvas:true, zoomSnap:1, zoomDelta:1, minZoom:9, maxZoom:18, boxZoom:false, zoomControl:false});
+const map = L.map('map', {preferCanvas:true, zoomSnap:NARROW() ? .25 : 1, zoomDelta:1, minZoom:9, maxZoom:18, boxZoom:false, zoomControl:false});
 // keep what we zoom to clear of the floating cards
-const pad = (maxZoom = 15) => NARROW() ? {padding:[24, 24], maxZoom} : {paddingTopLeft:[$('#layerCard').offsetWidth + 36, 24], paddingBottomRight:[($('#sheet').hidden ? 0 : $('#sheet').offsetWidth) + 36, 36], maxZoom};
-const fitTo = (b, maxZoom, fly) => fly ? map.flyToBounds(b, Object.assign(pad(maxZoom), {duration:.6})) : map.fitBounds(b, pad(maxZoom));
+const pad = (maxZoom = 15) => NARROW() ? {padding:[10, 14], maxZoom} : {paddingTopLeft:[$('#layerCard').offsetWidth + 36, 24], paddingBottomRight:[($('#sheet').hidden ? 0 : $('#sheet').offsetWidth) + 36, 36], maxZoom};
+const fitTo = (b, maxZoom, fly) => fly && !CALM ? map.flyToBounds(b, Object.assign(pad(maxZoom), {duration:.6})) : map.fitBounds(b, pad(maxZoom));
 fitTo(NYC, 12);
-L.control.zoom({position:'bottomleft'}).addTo(map);
+L.control.zoom({position: NARROW() ? 'bottomleft' : 'topleft'}).addTo(map);
 map.attributionControl.setPrefix(false);
 map.createPane('ov').style.zIndex = 420;
 map.createPane('tilelabels').style.zIndex = 600;
@@ -721,7 +731,7 @@ function setTiles() {
   if (labelTiles) map.removeLayer(labelTiles);
   const d = THEME.dark, o = {maxNativeZoom:16, maxZoom:18};
   baseTiles = L.tileLayer(ESRI, Object.assign({style: d ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base',
-    attribution:'Basemap: Esri, HERE, Garmin, © OpenStreetMap contributors · Data: NYS and NYC Boards of Elections, U.S. Census Bureau, NYC Open Data, NYC Planning, NYC CFB, FEC'}, o)).addTo(map);
+    attribution: NARROW() ? 'Esri, HERE, Garmin, © OpenStreetMap contributors' : 'Basemap: Esri, HERE, Garmin, © OpenStreetMap contributors · Data: NYS and NYC Boards of Elections, U.S. Census Bureau, NYC Open Data, NYC Planning, NYC CFB, FEC'}, o)).addTo(map);
   labelTiles = L.tileLayer(ESRI, Object.assign({style: d ? 'World_Dark_Gray_Reference' : 'World_Light_Gray_Reference', pane:'tilelabels'}, o)).addTo(map);
   for (const t of [baseTiles, labelTiles]) {
     t.on('tileload', () => { tileOk++; });
@@ -836,15 +846,31 @@ function renderLineToggles() {
     if (state.polls.has(k) && map.getZoom() < 12) toast('Zoom in to tell the poll sites apart.');
   }));
 }
-function addLbl(lat, lng, html, cls) { labelLayer.addLayer(L.marker([lat, lng], {pane:'lbl', interactive:false, keyboard:false, icon:L.divIcon({className:'', html:`<div class="lbl ${cls}">${html}</div>`, iconSize:[0, 0]})})); }
-function renderLabels() {
+// selected places first, then the biggest districts, then the rest; a label that would cover another waits until you zoom in
+const LBL_RANK = c => c === '' ? 0 : /^(sel|cmp)$/.test(c) ? 1 : c === 'hood' ? 4 : c === 'ed' ? 3 : 2;
+function placeLabels(want) {
   labelLayer.clearLayers();
+  const taken = [];
+  want.sort((a, b) => LBL_RANK(a.cls) - LBL_RANK(b.cls) || b.size - a.size);
+  for (const w of want) {
+    const rank = LBL_RANK(w.cls);
+    if (rank) {
+      const p = map.latLngToContainerPoint([w.lat, w.lng]), half = rank === 1 ? w.html.length * 3.4 + 9 : w.html.length * (rank === 4 ? 2.8 : 3.4) + .5, box = [p.x - half, p.y - (rank === 1 ? 11 : 5.5), p.x + half, p.y + (rank === 1 ? 11 : 5.5)];
+      if (rank > 1 && taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      taken.push(box);
+    }
+    labelLayer.addLayer(L.marker([w.lat, w.lng], {pane:'lbl', interactive:false, keyboard:false, icon:L.divIcon({className:'', html:`<div class="lbl ${w.cls}">${w.html}</div>`, iconSize:[0, 0]})}));
+  }
+}
+function renderLabels() {
+  const want = [], addLbl = (lat, lng, html, cls, size = 0) => want.push({lat, lng, html, cls, size});
+  const sizeOf = id => { const l = layerById.get(+id); if (!l) return 0; const q = l.getBounds(); return (q.getNorth() - q.getSouth()) * (q.getEast() - q.getWest()); };
   const z = map.getZoom(), b = map.getBounds().pad(.1), lvl = state.level, vm = vintageMode();
   const special = new Set([...state.cmp[lvl], state.focus && state.focus.lvl === lvl ? state.focus.id : null].filter(x => x != null).map(String));
   const kinds = new Set([...state.lines].filter(k => !['boro','tract'].includes(k) && k !== lvl));
   const prefix = kinds.size > 0 || lvl === 'ed';
   for (const k of kinds) for (const [id, [lat, lng]] of Object.entries(labels[k])) if (b.contains([lat, lng])) addLbl(lat, lng, `${LEVELS[k].abbr} ${id}`, 'k-' + k);
-  if (['cc','ad','sd','cd'].includes(lvl)) for (const [id, [lat, lng]] of Object.entries(labels[lvl])) if (!special.has(id) && b.contains([lat, lng])) addLbl(lat, lng, (prefix ? LEVELS[lvl].abbr + ' ' : '') + id, 'k-' + lvl);
+  if (['cc','ad','sd','cd'].includes(lvl)) for (const [id, [lat, lng]] of Object.entries(labels[lvl])) if (!special.has(id) && b.contains([lat, lng])) addLbl(lat, lng, (prefix ? LEVELS[lvl].abbr + ' ' : '') + id, 'k-' + lvl, sizeOf(id));
   if (lvl === 'zip' && z >= 11 && labels.zip) for (const [id, [lat, lng]] of Object.entries(labels.zip)) if (!special.has(id) && b.contains([lat, lng])) addLbl(lat, lng, id, 'ed');
   if ((lvl === 'ed' || lvl === 'tract') && z >= 15 && !vm && labels[lvl]) {
     let n = 0;
@@ -859,6 +885,7 @@ function renderLabels() {
     if (state.focus && state.focus.lvl === lvl) { const p = labels[lvl] && labels[lvl][String(state.focus.id)]; if (p) addLbl(p[0], p[1], esc(unitName(lvl, state.focus.id)), 'sel'); }
   }
   if (state.addr && state.addr.ll) addLbl(state.addr.ll[0], state.addr.ll[1], '<span class="pin"></span>', '');
+  placeLabels(want);
 }
 map.on('moveend', renderLabels);
 
@@ -934,12 +961,13 @@ function renderCard() {
     for (const id of fillIds()) { const r = unitRes(state.level, id); if (r && r.tot && r.items[0].votes > 0) { const it = r.items[0]; if (!seen.has(it.name)) seen.set(it.name, [it, 0]); seen.get(it.name)[1]++; } }
     const list = [...seen.values()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     lg.innerHTML = list.map(([it, n]) => `<div class="row"><span class="tri"><i style="background:${mix(it.color, .42)}"></i><i style="background:${mix(it.color, .7)}"></i><i style="background:${it.color}"></i></span><span>${esc(it.short === it.name ? it.name : it.short)}</span><small>${n} won</small></div>`).join('')
-      + `<div class="row"><i style="background:${THEME.nodata}"></i><span>Not on the ballot here</span></div><div class="lnote">Darker means a wider lead: under ${LEAD_BINS[0]}, ${LEAD_BINS[0]} to ${LEAD_BINS[1]}, over ${LEAD_BINS[1]} points.</div>`;
+      + (fillIds().some(id => COLORS.get(id) === THEME.nodata) ? `<div class="row"><i style="background:${THEME.nodata}"></i><span>Not on the ballot here</span></div>` : '') + `<div class="lnote">A stronger color means a wider lead: under ${LEAD_BINS[0]}, ${LEAD_BINS[0]} to ${LEAD_BINS[1]}, over ${LEAD_BINS[1]} points.</div>`;
   } else {
     const none = f === 'residents' ? 'Too few residents' : f === 'conditions' ? (state.cmode === 'rate' ? 'Too few residents for a rate' : 'None') : f === 'elections' ? 'Not on the ballot here' : f === 'field' ? 'Too few homes' : f === 'money' ? 'No data' : 'No registered voters';
-    lg.innerHTML = legendTxt() + `<div class="row"><i style="background:${THEME.nodata}"></i><span>${none}</span></div>`
-      + (f === 'residents' && state.fade ? `<div class="row"><i style="background:${cols[Math.floor(cols.length / 2)] || '#ccc'};opacity:.3"></i><span>Faded: unreliable</span></div>` : '')
-      + `<div class="lnote">${m === 'margin' ? 'D+20 means Democrats outnumber Republicans by 20 points.' : diverging ? 'Points ahead, as a share of all votes for the office.' : `Each color covers about the same number of ${LEVELS[state.level].plural}.`}</div>`;
+    const gaps = fillIds().some(id => COLORS.get(id) === THEME.nodata);
+    lg.innerHTML = legendTxt() + (gaps ? `<div class="row"><i style="background:${THEME.nodata}"></i><span>${none}</span></div>` : '')
+      + (FADED.size ? `<div class="row"><i style="background:${cols[Math.floor(cols.length / 2)] || '#ccc'};opacity:.3"></i><span>Faded: unreliable</span></div>` : '')
+      + `<div class="lnote">${m === 'margin' ? 'D+20 means Democrats outnumber Republicans by 20 points.' : diverging ? 'Points ahead, as a share of all votes for the office.' : SORTED.length > 2 ? `Lowest ${fmtValue(SORTED[SORTED.length - 1])}, highest ${fmtValue(SORTED[0])}. Each color holds about the same number of ${LEVELS[state.level].plural}.` : ''}</div>`;
   }
   $('#layerDesc').textContent = metricDesc();
   $('#layerSrc').textContent = metricSrc();
@@ -1016,15 +1044,17 @@ async function needMetric(m) {
 }
 async function setMetric(m) {
   $('#layerTitle').textContent = 'Loading';
-  try { await needMetric(m); } catch (e) { toast('That data didn’t load. Try again.'); return; }
+  try { await needMetric(m); } catch (e) { toast('That data didn’t load. Check your connection and try again.'); renderCard(); return; }
   state.metric = m; state.lastM[famOf(m)] = m;
   const lv = levelsFor(m);
   if (!lv.includes(state.level)) { state.level = lv[0]; await needLevel(state.level); }
   if (m === 'r') await ensureResults();
   refreshMap(); renderSheet();
 }
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 async function setLevel(l) {
-  try { await needLevel(l); } catch (e) { toast('That map didn’t load. Try again.'); return; }
+  $('#layerTitle').textContent = 'Loading'; await nextFrame();
+  try { await needLevel(l); } catch (e) { toast('That map didn’t load. Try again.'); renderCard(); return; }
   state.level = l;
   if (state.metric === 'r') await ensureResults();
   refreshMap(); renderTray();
@@ -1174,8 +1204,8 @@ function sheetNeeds(lvl, tab) {
   if (lvl === 'zip') { want(loadDon(), !!DON); return n; }
   if (['overview','people'].includes(tab)) want(loadCensus(), !!model);
   if (['overview','homes'].includes(tab)) want(loadDoors(), !!DOORS);
-  if (tab === 'overview' && lvl === 'ed') want(loadPolls(), !!POLLS);
-  if (tab === 'homes') want(loadPolls(), !!POLLS);
+  if (POLLS_ON && tab === 'overview' && lvl === 'ed') want(loadPolls(), !!POLLS);
+  if (POLLS_ON && tab === 'homes') want(loadPolls(), !!POLLS);
   if (tab === 'conditions') want(loadConds(), !!CONDS);
   if (tab === 'money') want(loadFund(), !!FUND);
   return n;
@@ -1200,9 +1230,9 @@ function renderSheetHead() {
 function welcomeHTML() {
   return `<div class="welcome"><div><h2 class="sheet-title">Look up any place in New York City</h2><p class="caption" style="margin-top:4px">Voters, election results, residents, homes, neighborhood conditions and political money, for every district.</p></div>
     <div class="ways">
-      <div class="way"><span class="ic">1</span><div><b>Search your address</b>${POLLS_ON ? 'Your poll site, your representatives and your districts.' : 'Your representatives and every district you live in.'}</div></div>
-      <div class="way"><span class="ic">2</span><div><b>Click any place on the map</b>Its profile opens here. Shift-click, or press “+ Compare”, to line places up side by side.</div></div>
-      <div class="way"><span class="ic">3</span><div><b>Pick a topic in the card on the left</b>Voters, Elections, People, Homes, Neighborhood or Money, then any measure under it. One click each.</div></div>
+      <button type="button" class="way" data-try="search"><span class="ic">1</span><span><b>Search your address</b>${POLLS_ON ? 'See your poll site, your representatives and your districts.' : 'See who represents you and every district you live in.'}</span></button>
+      <div class="way"><span class="ic">2</span><div><b>${TOUCH ? 'Tap' : 'Click'} any place on the map</b>Its profile opens ${NARROW() ? 'below the map' : 'here'}. Press “+ Compare” to line places up side by side.</div></div>
+      <div class="way"><span class="ic">3</span><div><b>Pick a topic</b>${NARROW() ? 'The buttons are right below the map.' : 'The buttons are in the card on the left.'} The map recolors to match.</div></div>
     </div>
     <div class="sec"><h3>Try</h3><div class="chips">
       <button type="button" class="chip" data-try="cc:28">Council District 28</button>
@@ -1216,6 +1246,7 @@ function welcomeHTML() {
 function wireWelcome() {
   $$('#sheetBody [data-try]').forEach(b => b.addEventListener('click', async () => {
     const t = b.dataset.try;
+    if (t === 'search') { $('#q').focus(); return; }
     if (t.startsWith('m:')) return setMetric(t.slice(2));
     if (t.startsWith('race:')) { const [, e, c, r] = t.split(':'); state.res.round = r === 'final' ? 'final' : '1'; return pickRace(e, c, 'h2h'); }
     const [l, id] = t.split(':'); focusPlace(l, isId(l, id), {zoom:true});
@@ -1260,6 +1291,7 @@ function repHTML({k, d, r}) {
   const nt = r.next_term;
   if (nt && nt.new) notes.push(`${esc(nt.winner)} won this seat on November 3, 2026, and takes office ${longDate(nt.starts)}.`);
   else if (nt && !r.filled_vacancy) notes.push('Won a new term on November 3, 2026.');
+  if (r.role_2027) notes.push(`${nt && nt.new ? esc(shortName(nt.winner)) + '’s role' : 'Role'} in the 2027 session: ${esc(r.role_2027)}.`);
   return `<div class="rep"><div class="role">${esc(role)}${r.title ? ` · <b>${esc(r.title)}</b>` : ''}</div><div class="name">${esc(r.name)}${r.party ? `<span class="party p-${esc(r.party.slice(0, 3).toLowerCase())}">${esc(r.party)}</span>` : ''}</div>
     ${contact ? `<div class="contact">${contact}</div>` : ''}${r.office ? `<p class="caption">${k === 'cd' ? 'Washington office' : 'District office'}: ${esc(r.office)}</p>` : ''}${notes.length ? `<p class="caption">${notes.join(' ')}</p>` : ''}</div>`;
 }
@@ -1401,21 +1433,25 @@ function renderAddr() {
     el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span class="lab">${esc(a.label)}</span><button type="button" class="link" id="addrX">Clear</button></div>
       ${POLLS || !POLLS_ON ? pollSection(a.ed) : '<p class="caption">Loading your poll site</p>'}
       <div class="sec"><h3>Your representatives</h3><div class="grid1">${repList('ed', a.ed).map(repHTML).join('')}</div>${city ? `<p class="caption">${city}</p>` : ''}</div>
-      <div class="sec"><h3>Your districts</h3><div class="chips">${[['ed', a.ed], ['cc', m.cc], ['ad', m.ad], ['sd', m.sd], ['cd', m.cd], ['tract', a.tract], ['boro', m.boro], ['zip', a.zip]].filter(([, v]) => v != null).map(([k, v]) => `<button type="button" class="chip" data-goto="${k}:${esc(v)}" aria-current="${state.focus && state.focus.lvl === k}">${esc(k === 'boro' ? v : unitName(k, v))}</button>`).join('')}</div></div>
+      <div class="sec"><h3>Your districts</h3><div class="chips">${[['ed', a.ed], ['cc', m.cc], ['ad', m.ad], ['sd', m.sd], ['cd', m.cd], ['tract', a.tract], ['boro', m.boro], ['zip', a.zip]].filter(([, v]) => v != null).map(([k, v]) => `<button type="button" class="chip" data-goto="${k}:${esc(v)}" aria-current="${state.focus && state.focus.lvl === k}">${esc(k === 'boro' ? v : k === 'ed' ? `Election district ${v}` : k === 'tract' ? `Census tract ${tractCode(v)}` : unitName(k, v))}</button>`).join('')}</div></div>
       <p class="caption">${POLLS_ON ? 'Right on a district line? Confirm at' : 'Right on a district line, or looking for your poll site? Check'} <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>`;
     el.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { const [k, ...v] = b.dataset.goto.split(':'); focusPlace(k, isId(k, v.join(':')), {zoom:true, keepAddr:true}); }));
   }
   $('#addrX').addEventListener('click', () => { state.addr = null; $('#q').value = ''; renderAddr(); renderLabels(); });
 }
 const findIn = CityCore.findIn;
+// the city's address service answers in capitals: "90-15 SUTPHIN BOULEVARD, Jamaica, NY, USA"
+const tidyAddr = t => String(t).replace(/, USA$/, '').replace(/^[^,]*/, a => a.replace(/[A-Z]{2,}/g, w => w[0] + w.slice(1).toLowerCase()));
+// apartment and floor numbers are not in the city's address file, so leave them out of the lookup
+const noUnit = t => t.replace(/[,\s]+(?:apt|apartment|unit|suite|ste|floor|fl|rm|room)\b\.?\s*#?\s*[\w-]+|\s*#\s*[\w-]+/gi, '');
 async function gotoAddress(label, lat, lng, zip) {
-  await Promise.all([loadPolls(), loadTracts().catch(() => null), zip ? loadDon().catch(() => null) : null]);
+  await Promise.all([loadEds(), POLLS_ON ? loadPolls() : null, loadTracts().catch(() => null), zip ? loadDon().catch(() => null) : null]);
   const ed = findIn(FEAT.ed, lng, lat, f => f.properties.id), tract = FEAT.tract ? findIn(FEAT.tract, lng, lat, f => f.properties.GEOID) : null;
   state.addr = {label, ll:[lat, lng], ed, tract, zip: zip ? zipArea(zip) : null};
   $('#q').value = label;
   const lvl = state.level === 'zip' && !state.addr.zip ? 'cc' : state.level;
   const id = translateFocus({lvl:'ed', id:ed}, lvl);
-  map.flyTo([lat, lng], Math.max(map.getZoom(), 15), {duration:.7});
+  map.flyTo([lat, lng], Math.max(map.getZoom(), 15), {duration:.7, animate:!CALM});
   if (id != null) await focusPlace(lvl, id, {keepAddr:true}); else { renderSheet(); renderLabels(); }
   if (NARROW()) toast(POLLS_ON ? 'Your poll site and representatives are below the map.' : 'Your representatives are below the map.');
 }
@@ -1498,7 +1534,7 @@ function renderCompare() {
     <p class="caption" style="margin-top:10px">Census numbers are split into districts by 2020 Census blocks; ± is the 90% margin of error; <i class="reldot rel-medium"></i> medium and <i class="reldot rel-low"></i> low reliability. Homes: PLUTO 26v2. Conditions: NYC Open Data, per 1,000 residents or homes (2020 Census).</p>`;
   wireGroups();
   const parts = ids.map(id => [id, partial(lvl, id)]).filter(([, p]) => p);
-  $('#cmpNote').textContent = parts.length ? parts.map(([id, p]) => `${unitName(lvl, id)} counts only its NYC part (${p.nyc_share}% of residents).`).join(' ') : 'Click a section name to open or close it.';
+  $('#cmpNote').textContent = parts.length ? parts.map(([id, p]) => `${unitName(lvl, id)} counts only its NYC part (${p.nyc_share}% of residents).`).join(' ') : `${TOUCH ? 'Tap' : 'Click'} a section name to open or close it.`;
   $('#exAll').textContent = `Download all ${LEVELS[lvl].plural}`;
   $('#exEds').textContent = lvl === 'tract' ? 'Download tract and election district pieces' : 'Download election districts inside';
   $('#exEds').hidden = lvl === 'ed';
@@ -1683,11 +1719,11 @@ q.addEventListener('input', () => {
   qTimer = setTimeout(async () => {
     qAbort = new AbortController();
     try {
-      const r = await fetch('https://geosearch.planninglabs.nyc/v2/autocomplete?text=' + encodeURIComponent(text), {signal:qAbort.signal});
+      const r = await fetch('https://geosearch.planninglabs.nyc/v2/autocomplete?text=' + encodeURIComponent(noUnit(text)), {signal:qAbort.signal});
       const d = await r.json();
-      const addrs = (d.features || []).slice(0, 5).map(f => ({g:'Addresses', label:f.properties.name, sub:[f.properties.neighbourhood || f.properties.locality, f.properties.borough, f.properties.postalcode].filter(Boolean).join(', '),
-        run:() => gotoAddress(f.properties.label || f.properties.name, f.geometry.coordinates[1], f.geometry.coordinates[0], f.properties.postalcode)}));
-      if (q.value.trim() === text) renderSuggest([...addrs, ...local]);
+      const addrs = (d.features || []).sort((x, y) => /B'WAY/.test(x.properties.name) - /B'WAY/.test(y.properties.name)).filter((f, i, all) => all.findIndex(o => String(o.geometry.coordinates) === String(f.geometry.coordinates)) === i).slice(0, 5).map(f => ({g:'Addresses', label:tidyAddr(f.properties.name), sub:[f.properties.neighbourhood || f.properties.locality, f.properties.borough, f.properties.postalcode].filter(Boolean).join(', '),
+        run:() => gotoAddress(tidyAddr(f.properties.label || f.properties.name), f.geometry.coordinates[1], f.geometry.coordinates[0], f.properties.postalcode)}));
+      if (q.value.trim() === text) renderSuggest([...addrs, ...local], addrs.length || local.length ? '' : 'The city’s address list doesn’t have that one. Check the house number and street name.');
     } catch (e) { if (e.name !== 'AbortError' && q.value.trim() === text) renderSuggest(local, IN_PREVIEW ? 'Address search works on the published site. Districts, ZIP codes, names and topics work here.' : 'Address search isn’t responding. Try again in a moment.'); }
   }, 220);
 });
@@ -1738,14 +1774,38 @@ try {
 if (state.focus) await needLevel(state.focus.lvl).catch(() => { state.focus = null; });
 if (state.focus && state.focus.lvl !== state.level) state.focus = null;
 state.cmp[state.level] = state.cmp[state.level].filter(id => AGG[state.level].has(id));
-$('#loading').remove();
+$('#loading').remove(); document.body.classList.remove('booting');
+if (NARROW()) $('#q').placeholder = 'Search your address or a district';
 renderLineToggles();
 for (const k of state.lines) setLine(k, true);
 for (const k of state.polls) setPolls(k, true);
 refreshMap(); renderTray(); renderSheet();
 if (state.focus) { const l = layerById.get(state.focus.id); if (l) fitTo(l.getBounds(), 14); }
 else if (state.cmp[state.level].length) { const ls = state.cmp[state.level].map(id => layerById.get(id)).filter(Boolean); if (ls.length) fitTo(L.featureGroup(ls).getBounds(), 14); }
+// Back, Forward, or a pasted link: show what the address says
+addEventListener('popstate', async () => {
+  if (!/(^#|&)view=/.test(location.hash)) return;
+  restoring = true;
+  try {
+    const had = state.focus;
+    Object.assign(state, {level:'cc', metric:'dem', status:0, cmode:'rate', focus:null, addr:null});
+    Object.assign(state.res, {c:null, v:'lead', a:null, b:null, round:'1'});
+    for (const k of state.lines) setLine(k, false);
+    state.lines = new Set(DEFAULT_LINES); state.cmp[new URLSearchParams(location.hash.slice(1)).get('view')] = [];
+    readHash();
+    await needLevel(state.level); await needMetric(state.metric);
+    if (state.focus && state.focus.lvl !== state.level) state.focus = null;
+    renderLineToggles(); for (const k of state.lines) setLine(k, true);
+    refreshMap(); renderTray(); await renderSheet(); restyle(); renderLabels();
+    const l = state.focus && layerById.get(state.focus.id);
+    if (l) fitTo(l.getBounds(), 15, true); else if (had) fitTo(NYC, 12, true);
+  } catch (e) { toast('That view didn’t load. Try again.'); }
+  finally { restoring = false; }
+});
 // warm the rest in the background so profiles open instantly
 const idle = window.requestIdleCallback || (f => setTimeout(f, 400));
-idle(() => { loadCensus().then(() => { if (state.focus) renderSheet(); }).catch(() => null); loadDoors().catch(() => null); loadPolls().catch(() => null); });
+const net = navigator.connection || {};
+if (!net.saveData && !/2g|3g/.test(net.effectiveType || '')) idle(async () => {
+  for (const get of [loadCensus, loadDoors, loadEds, ...(POLLS_ON ? [loadPolls] : [])]) { try { await get(); } catch (e) { return; } }   // one at a time, so a tap never waits behind these
+});
 })();

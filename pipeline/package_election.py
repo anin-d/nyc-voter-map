@@ -36,11 +36,11 @@ for t in ('results_contests', 'results_combined_eds'): new_files[t + '.csv'] = t
 R = json.load(open(f'{D}/reps.json')); rows = []
 for lvl in ('cc', 'ad', 'sd', 'cd'):
     for d, r in R[lvl].items():
-        n = r.get('next_term', {}); rows.append([lvl, d] + [r.get(c, '') for c in ('name', 'party', 'phone', 'email', 'office', 'url', 'next_election')] + [n.get('winner', ''), n.get('starts', '')])
-rows += [['citywide' if r['area'] == 'Citywide' else 'borough', r['area'], r['name']] + [''] * 8 for r in R['city']]
-reps = pd.DataFrame(rows, columns=['level', 'district', 'name', 'party', 'phone', 'email', 'office', 'url', 'next_election', 'elected_nov_2026', 'new_term_starts'])
+        n = r.get('next_term', {}); rows.append([lvl, d] + [r.get(c, '') for c in ('name', 'party', 'phone', 'email', 'office', 'url', 'next_election')] + [n.get('winner', ''), n.get('starts', ''), r.get('role_2027', '')])
+rows += [['citywide' if r['area'] == 'Citywide' else 'borough', r['area'], r['name']] + [''] * 9 for r in R['city']]
+reps = pd.DataFrame(rows, columns=['level', 'district', 'name', 'party', 'phone', 'email', 'office', 'url', 'next_election', 'elected_nov_2026', 'new_term_starts', 'role_2027_session'])
 reps.to_sql('representatives', con, index=False, if_exists='replace'); new_files['representatives.csv'] = text(reps)
-con.execute("UPDATE metadata SET value=? WHERE key='representatives'", (f"Officeholders as of {R['as_of']}, from council.nyc.gov, nyassembly.gov, nysenate.gov and clerk.house.gov, checked against certified winners. elected_nov_2026 is the certified winner of the term that starts on new_term_starts.",))
+con.execute("UPDATE metadata SET value=? WHERE key='representatives'", (f"Officeholders as of {R['as_of']}, from council.nyc.gov, nyassembly.gov, nysenate.gov and clerk.house.gov, checked against certified winners. elected_nov_2026 is the certified winner of the term that starts on new_term_starts. role_2027_session is from the Assembly Speaker's release of December 14, 2026.",))
 con.commit(); con.execute('VACUUM'); con.close()
 new_files['README.txt'] = open(f'{ROOT}/pipeline/README_data.txt').read()
 rp = f'{ROOT}/audit/report_2026_general.md'

@@ -9,17 +9,20 @@
 <meta property="og:description" content="Every NYC district in plain numbers: who votes, how they voted, who lives there, who represents them.">
 <meta name="theme-color" content="#14625f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314625f'/%3E%3Cpath d='M8 23V9l8 9 8-9v14' stroke='white' stroke-width='3' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="preload" href="vendor/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data/districts.topo.json" as="fetch" crossorigin>
+<link rel="preload" href="data/enroll.json" as="fetch" crossorigin>
+<link rel="preload" href="data/results/elections.json" as="fetch" crossorigin>
+<link rel="preload" href="data/reps.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="booting">
+<noscript><p style="padding:16px">This map needs JavaScript. Turn it on in your browser settings, or download the data at opennyc.us/downloads/open_nyc_data_csv.zip.</p></noscript>
 <a class="skip" href="#layerCard">Skip to the map controls</a>
 <div class="app">
   <header class="top">
-    <div class="brand"><b>Open NYC</b><span>Every district, in plain numbers</span></div>
+    <div class="brand"><h1>Open NYC</h1><span>Every district, in plain numbers</span></div>
     <div class="omni" role="search">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search an address, a district, a ZIP code, a person or a topic" aria-label="Search" aria-controls="qList" aria-expanded="false" role="combobox" aria-autocomplete="list">
@@ -32,7 +35,7 @@
   </header>
 
   <main class="stage">
-    <div id="map" aria-label="Map of New York City"></div>
+    <div id="map" role="region" aria-label="Map of New York City. Use the search box to reach any place by keyboard."></div>
     <div class="loading" id="loading">Loading the map</div>
     <div class="tip" id="tip" hidden></div>
 
@@ -42,12 +45,12 @@
         <div class="picks" id="picks"></div>
         <h2 class="layer-title" id="layerTitle">Loading</h2>
         <label class="layer-by"><span>Shown by</span><select id="levelSel" aria-label="Show the city by"></select></label>
+        <p class="caption" id="layerDesc"></p>
       </div>
       <div class="layer-body">
         <div id="layerControls" class="grid1"></div>
         <div id="unavail" class="unavail" hidden></div>
-        <div class="legend" id="legend" aria-label="Legend"></div>
-        <p class="caption" id="layerDesc"></p>
+        <div class="legend" id="legend" role="group" aria-label="What the colors mean"></div>
         <p class="src" id="layerSrc"></p>
       </div>
       <div class="layer-foot">

@@ -39,6 +39,26 @@ for lvl in ('ad', 'sd', 'cd'):
         r['next_term'] = {'starts': START[lvl], 'party': PARTY[tag], 'winner': ours if not same else r['name'], 'new': not same}
         r['next_election'] = '2028-11-07'
         if not same: new.append((lvl, int(d), r['name'], ours))
+# 2027 leadership and committee chairs, from the Speaker's release of December 14, 2026 (nyassembly.gov/Press/?sec=story&story=120164)
+SHORT = {'al': 'alfred', 'manny': 'manuel', 'joyce': 'joyce', 'jen': 'jennifer', 'brian': 'brian-christopher', 'brian-christopher': 'brian-christopher', 'sam': 'samuel'}
+first = lambda n: (lambda f: SHORT.get(f, f))(re.sub(r'^[A-Z]\.\s*', '', n).split()[0].lower())
+in2027 = {d: r['next_term']['winner'] for d, r in R['ad'].items()}
+named, elsewhere = {}, []
+for x in csv.DictReader(open(f'{ROOT}/pipeline/ref/assembly_2027_roles.csv')):
+    hit = [d for d, n in in2027.items() if norm(n)[-1] == norm(x['name'])[-1] and first(n) == first(x['name'])] or \
+          [d for d, n in in2027.items() if norm(n) == norm(x['name'])]
+    assert len(hit) < 2, (x, hit)
+    role = x['role'].rstrip('*')
+    if x['section'].startswith('Standing'): role = f"Chair, Committee on {role.split(', ', 1)[1]}" + (' (to be established)' if x['role'].endswith('*') else '')
+    if x['section'].startswith('Task'): role += ' (task force or legislative commission)'
+    if hit: named.setdefault(hit[0], []).append(role)
+    else: elsewhere.append(x['name'])
+for d, r in R['ad'].items():
+    r.pop('role_2027', None)
+    if d in named: r['role_2027'] = '; '.join(named[d])
+print(len(named), 'NYC members hold a 2027 role; from outside the city:', ', '.join(elsewhere))
+near = [(n, m) for n in elsewhere for m in in2027.values() if norm(n)[-1] == norm(m)[-1]]
+print('same last name, different person:', near)
 c3 = E['member-of-the-city-council-03']['candidates'][0]['name']; assert c3 == R['cc']['3']['name']
 R['cc']['3']['won_rest_of_term'] = '2026-11-03'
 R['as_of'] = '2026-12-27'

@@ -3,14 +3,15 @@
   "private": true,
   "description": "Every NYC district in plain numbers: voters, election results, residents, homes, neighborhood conditions, representatives and political money.",
   "scripts": {
-    "test": "node tests/consistency.test.js && node tests/lookup.test.js",
+    "test": "node tests/start_file.test.js && node tests/consistency.test.js && node tests/lookup.test.js",
     "serve": "python3 -m http.server 8000 --directory site",
     "test:site": "node tests/site_check.js",
     "audit": "python3 pipeline/audit_v4.py"
   },
   "devDependencies": {
     "mapshaper": "0.6.121",
-    "topojson-client": "3.1.0"
+    "topojson-client": "3.1.0",
+    "topojson-server": "3.0.1"
   },
   "license": "MIT"
 }

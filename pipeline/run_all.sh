@@ -10,6 +10,7 @@ python3 pipeline/fetch.py                         # DCP district lines -> raw/*.
 python3 pipeline/crosswalk.py                     # ED -> council, assembly, senate, congress
 python3 pipeline/build_db.py raw/enrollment       # voter tables -> out/
 python3 pipeline/web_assets.py                    # map files -> site/data/
+node pipeline/split_map.js                       # small file the page opens with -> site/data/districts.topo.json
 python3 pipeline/census_build.py                  # ACS indicators, margins, crosswalk -> data/census/, site/data/
 python3 pipeline/cvap_build.py                    # official eligible voters (CVAP) by block group -> site/data/cvap.json
 python3 pipeline/results_validate.py              # ED results vs certified recaps (must show zero differences)
