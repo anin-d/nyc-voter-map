@@ -19,7 +19,7 @@ with sync_playwright() as p:
     seen = set()
     for name, a, e in N['names'][::9]:
         A = N['areas'][a]; pg.fill('#q', f"{name}, {A['b']}"); pg.press('#q', 'Enter'); pg.wait_for_function('n => document.querySelector("#addrBlock").innerText.startsWith(n)', arg=name); txt = pg.inner_text('#addrBlock')
-        ok(f"{A['pop']:,} residents" in txt, name + ' residents'); ok(pg.locator('#addrBlock .hoodrow').count() == sum(len(A[k]) for k in ('cc', 'ad', 'sd', 'cd')), name + ' district rows')
+        ok(f"{A['pop']:,} residents" in txt, name + ' residents'); ok(pg.locator('#addrBlock .hoodrow').count() == sum(len(A[k]) for k in ('cc', 'ad', 'sd', 'cd', 'cb')), name + ' district rows')
     pg.fill('#q', 'jamaica'); pg.press('#q', 'Enter'); pg.wait_for_selector('#addrBlock .hoodrow'); pg.wait_for_timeout(1200)
     if S: pg.screenshot(path=S + '/hood.png')
     pg.click('#addrBlock .hoodrow >> nth=0'); pg.wait_for_selector('#sheetTabs:not([hidden])'); ok('Jamaica' in pg.inner_text('#addrBlock') and 'District 27' in pg.inner_text('#sheetHead'), 'opens the district and keeps the way back')

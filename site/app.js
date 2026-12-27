@@ -26,13 +26,16 @@ const LEVELS = {
   ad:{name:'State Assembly District', plural:'State Assembly districts', short:'Assembly', abbr:'AD', file:'assembly', by:'Assembly district'},
   sd:{name:'State Senate District', plural:'State Senate districts', short:'Senate', abbr:'SD', file:'senate', by:'State Senate district'},
   cd:{name:'Congressional District', plural:'Congressional districts', short:'Congress', abbr:'CD', file:'congressional', by:'Congressional district'},
+  cb:{name:'Community District', plural:'community districts', short:'Board', abbr:'', file:'community_district', by:'Community district'},
   ed:{name:'Election District', plural:'election districts', short:'ED', abbr:'ED', file:'election_district', by:'Election district'},
   tract:{name:'Census Tract', plural:'census tracts', short:'Tract', abbr:'CT', file:'census_tract', by:'Census tract'},
   boro:{name:'Borough', plural:'boroughs', short:'', abbr:'', file:'borough', by:'Borough'},
   zip:{name:'ZIP code area', plural:'ZIP code areas', short:'ZIP', abbr:'ZIP', file:'zip', by:'ZIP code'}
 };
-const LEVEL_ORDER = ['cc','ad','sd','cd','ed','tract','boro','zip'];
-const ALL_LEVELS = ['cc','ad','sd','cd','ed','tract','boro'];
+const LEVEL_ORDER = ['cc','ad','sd','cd','cb','ed','tract','boro','zip'];
+const ALL_LEVELS = ['cc','ad','sd','cd','cb','ed','tract','boro'];
+const CB_BORO = {1:'Manhattan', 2:'Bronx', 3:'Brooklyn', 4:'Queens', 5:'Staten Island'}, CB_AB = {1:'MN', 2:'BX', 3:'BK', 4:'QN', 5:'SI'};
+const cbName = id => `${CB_BORO[Math.floor(id / 100)]} ${id % 100}`;
 const FAMS = [
   {k:'voters', label:'Voters', sub:'Party enrollment, November 2026'},
   {k:'elections', label:'Elections', sub:'Results, 2024 to 2026'},
@@ -75,6 +78,7 @@ const LINE_KINDS = [
   {k:'ad', label:'Assembly', style:{color:'#0b6b66', weight:1.9, dashArray:'6 4', opacity:.95}, css:'border-top:2px dashed'},
   {k:'sd', label:'Senate', style:{color:'#6e3aa3', weight:1.9, dashArray:'2 4', opacity:.95}, css:'border-top:2px dotted'},
   {k:'cd', label:'Congress', style:{color:'#9a5200', weight:3, opacity:.85}, css:'border-top:3px solid'},
+  {k:'cb', label:'Community districts', style:{color:'#8a2f4b', weight:1.9, dashArray:'8 3 2 3', opacity:.95}, css:'border-top:2px dashed'},
   {k:'tract', label:'Census tracts', style:{color:'#5d6670', weight:.9, dashArray:'3 3', opacity:.9}, css:'border-top:1px dashed'},
   {k:'boro', label:'Boroughs', style:{color:'#1a1e23', weight:2.6, opacity:.9}, css:'border-top:3px solid'}
 ];
@@ -133,7 +137,7 @@ const once = make => { let p = null; return () => p || (p = make().catch(e => { 
 let topo, enroll, hoods, reach, spec, REPS, ELIX;
 try {
   [topo, enroll, hoods, reach, spec, REPS, ELIX] = await Promise.all(
-    ['districts.topo.json','enroll.json','hoods.json','reach.json','indicators.json','reps.json','results/elections.json'].map(load));
+    ['districts.topo.json','voters.json','hoods.json','reach.json','indicators.json','reps.json','results/elections.json'].map(load));
 } catch (err) {
   $('#loading').textContent = 'The map data didn’t load. Check your connection and reload the page.';
   return;
@@ -146,7 +150,9 @@ for (const k of ['ad','sd','cd']) for (const [d, r] of Object.entries(REPS[k])) 
 }
 const CI = spec.indicators, CIK = Object.fromEntries(CI.map(c => [c.k, c])), RACE = CI.filter(c => c.race);
 const catItems = cat => cat === 'key' ? KEY_SET.map(k => CIK[k]).filter(Boolean) : CI.filter(c => c.cat === cat);
-const EDV = enroll.ed;
+// 12 numbers per election district come down; the other 9 are their sums (pipeline/voters_build.js)
+const addUp = a => { let s = 0; for (const x of a) s += x; return s; };
+const EDV = {}; for (const [k, a] of Object.entries(enroll.ed)) { const act = a.slice(0, 6), ina = a.slice(6), all = act.map((x, i) => x + ina[i]); EDV[k] = [...all, addUp(all), ...act, addUp(act), ...ina, addUp(ina)]; }
 const FEAT = {};
 for (const k of ['cc','ad','sd','cd','boro']) FEAT[k] = topojson.feature(topo, topo.objects[k]).features;
 const labels = topo.labels, EDM = {};
@@ -168,7 +174,7 @@ for (const lvl of ['ed','cc','ad','sd','cd','boro']) {
   }
   AGG[lvl] = m;
 }
-AGG.tract = new Map(); AGG.zip = new Map();
+AGG.tract = new Map(); AGG.zip = new Map(); AGG.cb = new Map();
 const CITY = new Array(21).fill(0);
 for (const v of Object.values(EDV)) for (let i = 0; i < 21; i++) CITY[i] += v[i];
 
@@ -210,7 +216,7 @@ const loadDoors = once(() => load('doors.json').then(d => {
   }
   DOORS = d; return d;
 }));
-const doorsOf = (lvl, id) => !DAGG ? null : id === '__city' ? DCITY : DAGG[lvl] ? DAGG[lvl].get(id) : null;
+const doorsOf = (lvl, id) => !DAGG ? null : lvl === 'cb' && id !== '__city' ? (DAGG.cb = DAGG.cb || cbSum(DOORS.ed)).get(id) : id === '__city' ? DCITY : DAGG[lvl] ? DAGG[lvl].get(id) : null;
 let POLLS = null;
 const loadPolls = once(() => load('polls.json').then(d => (POLLS = d)));
 let CONDS = null, CF = {}, CAGG = null;
@@ -228,7 +234,7 @@ const loadConds = once(() => Promise.all([load('conditions.json'), loadDoors()])
       for (let i = 0; i < a.length; i++) s[i] += a[i];
     }
   }
-  CAGG.city = city;
+  CAGG.city = city; CAGG.cb = new Map(Object.entries(d.cb || {}).map(([k, a]) => [+k, a]));
   return (CONDS = d);
 }));
 let FUND = null, DON = null;
@@ -238,15 +244,26 @@ const loadDon = once(() => Promise.all([load('donations.json'), load('zips.topo.
   AGG.zip = new Map(Object.keys(labels.zip || {}).map(z => [z, {id:z, v:ZERO, eds:[]}]));
   return d;
 }));
-async function needLevel(l) { if (l === 'ed') await loadEds(); if (l === 'tract') await loadTracts(); if (l === 'zip') await loadDon(); }
+// community districts: 95% of election districts sit inside one; the rest are shared by where their residents live
+let BOARDS = null;
+const loadBoards = once(() => load('boards.json').then(d => {
+  FEAT.cb = topojson.feature(d.topo, d.topo.objects.cb).features; for (const f of FEAT.cb) f.properties = {cb:+f.id};
+  labels.cb = d.labels; const m = new Map(FEAT.cb.map(f => [+f.id, {id:+f.id, v:new Array(21).fill(0), eds:[], w:new Map()}]));
+  for (const [ed, sh] of Object.entries(d.ed)) { const v = EDV[ed]; for (const [cb, w] of sh) { const u = m.get(cb); if (v) { for (let i = 0; i < 21; i++) u.v[i] += v[i] * w; u.w.set(+ed, w); if (w >= .5) u.eds.push(+ed); } } }
+  for (const u of m.values()) u.v = u.v.map(Math.round);
+  AGG.cb = m; return (BOARDS = d);
+}));
+const cbSum = src => { const o = new Map(); for (const [ed, sh] of Object.entries(BOARDS.ed)) { const a = src[ed]; if (a) for (const [cb, w] of sh) { let t = o.get(cb); if (!t) o.set(cb, t = new Array(a.length).fill(0)); for (let i = 0; i < a.length; i++) t[i] += a[i] * w; } } for (const t of o.values()) for (let i = 0; i < t.length; i++) t[i] = Math.round(t[i]); return o; };
+const cbWeights = M => { if (M.W.cb) return; const at = new Map(); M.cen.tracts.forEach((a, i) => { const t = a.slice(0, 11); if (!at.has(t)) at.set(t, []); at.get(t).push(i); }); M.W.cb = new Map(Object.entries(BOARDS.xw).map(([cb, l]) => [+cb, new Map(l.flatMap(([ti, w]) => (at.get(model.cen.tracts[ti]) || []).map(i => [i, [w, w]])))])); };
+async function needLevel(l) { if (l === 'cb') await Promise.all([loadBoards(), loadCensus()]); if (l === 'ed') await loadEds(); if (l === 'tract') await loadTracts(); if (l === 'zip') await loadDon(); }
 
 const BOROFIPS = {'005':'Bronx','047':'Brooklyn','061':'Manhattan','081':'Queens','085':'Staten Island'};
 const tractBoro = t => BOROFIPS[t.slice(2, 5)];
 const tractCode = t => { const c = (TINFO[t] && TINFO[t][1]) || t.slice(5); const n = +c.slice(0, 4), s = c.slice(4); return s === '00' ? String(n) : `${n}.${s}`; };
 const sortIds = lvl => [...AGG[lvl].keys()].sort((a, b) => typeof a === 'number' ? a - b : String(a).localeCompare(String(b)));
 const partial = (lvl, id) => { const r = reach[lvl] && reach[lvl][id]; return r && r.nyc_share < 100 ? r : null; };
-const unitName = (lvl, id) => lvl === 'boro' ? id : lvl === 'tract' ? `Tract ${tractCode(id)}` : lvl === 'zip' ? `ZIP ${id}` : `${LEVELS[lvl].short} ${id}`;
-const unitLong = (lvl, id) => lvl === 'boro' ? id : lvl === 'tract' ? `Census Tract ${tractCode(id)}, ${tractBoro(id)}` : lvl === 'zip' ? `ZIP code area ${id}` : `${LEVELS[lvl].name} ${id}`;
+const unitName = (lvl, id) => lvl === 'boro' ? id : lvl === 'cb' ? cbName(id) : lvl === 'tract' ? `Tract ${tractCode(id)}` : lvl === 'zip' ? `ZIP ${id}` : `${LEVELS[lvl].short} ${id}`;
+const unitLong = (lvl, id) => lvl === 'boro' ? id : lvl === 'cb' ? `${CB_BORO[Math.floor(id / 100)]} Community District ${id % 100}` : lvl === 'tract' ? `Census Tract ${tractCode(id)}, ${tractBoro(id)}` : lvl === 'zip' ? `ZIP code area ${id}` : `${LEVELS[lvl].name} ${id}`;
 const isId = (lvl, s) => ['boro','tract','zip'].includes(lvl) ? s : +s;
 
 // ---------- numbers ----------
@@ -266,6 +283,7 @@ const fmtMoe = (ind, m) => m == null || !isFinite(m) ? '' : ind.type === 'num' ?
 const fmtC = (ind, x) => x == null ? 'Too few residents' : ind.type === 'num' ? fmt(x) : ind.type === 'usd' ? (x === 200000 ? '$200,000+' : x >= 250001 ? '$250,000+' : usd(Math.round(x / 100) * 100)) : ind.type === 'reg' ? x.toFixed(0) : pf(x);
 function unitCtx(lvl, id) {
   if (!model || lvl === 'zip') return null;
+  if (lvl === 'cb') { if (!BOARDS) return null; cbWeights(model); cbWeights(cvapModel); }
   const u = CityCore.unit(model, lvl, id), q = CityCore.unit(cvapModel, lvl, id);
   return {c:u ? u.c : null, m:u ? u.m : null, split:u ? u.split : 0, cvap:q ? {c:q.c, m:q.m, split:q.split} : null, v:AGG[lvl].get(id) ? AGG[lvl].get(id).v : null, tract: lvl === 'tract' ? id : null};
 }
@@ -416,6 +434,22 @@ function partyAgg(E, g, lvl) {
   }
   return g._pa[lvl] = out;
 }
+// a second race to measure against: same place, a different election
+const baseKey = () => [state.res.be, state.res.bc].join('|');
+const baseE = () => RES[state.res.be], baseC = () => { const E = baseE(); return E ? E.byId.get(state.res.bc) : null; };
+// citywide races for an office, from every election on the site
+const baseRaces = () => ELIX.contests.filter(([e, c, , cands]) => /-(nyc|citywide)$/.test(c) && !cands.some(n => /^(yes|no)$/i.test(n)) && !/^(democratic|republican)-(?!mayor|state|city|public)/.test(c));
+function defaultBase() {
+  const c = curC(), cd = c && prep(c).cands.find(x => x.name === state.res.a), want = cd && cd.party === 'Republican' ? 1 : 0, here = state.res.e;
+  const [e, id] = here === '2024-general' ? ['2026-general', 'governor-lieutenant-governor-nyc'] : ['2024-general', 'president-vice-president-nyc'];
+  const row = ELIX.contests.find(x => x[0] === e && x[1] === id); return {be:e, bc:id, bb:row[3][want]};
+}
+const changeOK = lvl => lvl !== 'ed' || !!(curE() && curE().same_lines_as_map && baseE() && baseE().same_lines_as_map);
+function changeAt(lvl, id) {
+  const r = unitRes(lvl, id), q = baseE() && baseC() ? unitRes(lvl, id, baseE(), baseC()) : null; if (!r || !q || !r.tot || !q.tot) return null;
+  const f = (x, n) => { const it = x.items.find(i => i.name === n); return it ? it.votes / x.tot * 100 : null; }, now = f(r, state.res.a), then = f(q, state.res.bb);
+  return now == null || then == null ? null : {now, then, d:now - then, b:r.b, bb:q.b};
+}
 const curE = () => RES[state.res.e];
 const curC = () => { const E = curE(); return E ? E.byId.get(state.res.c) : null; };
 const useFinal = c => state.res.round === 'final' && c && c.rcv;
@@ -486,6 +520,7 @@ function resValue(lvl, id) {
   const r = unitRes(lvl, id); if (!r || (!r.tot && state.res.v !== 'ballots')) return null;
   const v = state.res.v, find = nm => { const it = r.items.find(x => x.name === nm); return it ? it.votes : 0; };
   if (v === 'ballots') return r.b;
+  if (v === 'change') { const x = changeOK(lvl) ? changeAt(lvl, id) : null; return x && x.d; }
   if (v === 'turnout') return turnoutOf(curC(), lvl, id, r);
   if (v === 'share') return find(state.res.a) / r.tot * 100;
   if (v === 'h2h') return (find(state.res.a) - find(state.res.b)) / r.tot * 100;
@@ -514,7 +549,7 @@ function viewsFor(c) {
   if (p.proposal) return [['lead','Yes or no'], ['share','Yes share'], ['ballots','Ballots']];
   const v = [['lead','Who led'], ['share','Candidate']];
   if (p.cands.length > 1) v.push(['h2h','Head to head']);
-  v.push(['turnout','Turnout'], ['ballots','Ballots']);
+  v.push(['turnout','Turnout'], ['ballots','Ballots'], ['change','Change']);
   if (c.rcv) v.push(['exhausted','Exhausted']);
   return v;
 }
@@ -558,7 +593,8 @@ const validMetric = m => !!(METK[m] || (m.startsWith('c:') && CIK[m.slice(2)]) |
 function levelsFor(m) {
   const f = famOf(m);
   if (f === 'money') return MONEYK[m.slice(2)].lv;
-  if (f === 'conditions' || f === 'elections') return ['cc','ad','sd','cd','ed','boro'];
+  if (f === 'conditions') return ['cc','ad','sd','cd','cb','ed','boro'];
+  if (f === 'elections') return ['cc','ad','sd','cd','ed','boro'];
   return ALL_LEVELS;
 }
 const DEFAULT_LINES = ['boro'];
@@ -575,9 +611,11 @@ function readHash() {
   if (h.get('show')) state.res.v = h.get('show');
   if (h.get('a')) state.res.a = h.get('a');
   if (h.get('b')) state.res.b = h.get('b');
+  if (h.get('base')) [state.res.be, state.res.bc, state.res.bb] = h.get('base').split('~');
   if (h.get('round') === 'final') state.res.round = 'final';
   if (h.get('place')) { const [l, ...rest] = h.get('place').split(':'); if (LEVELS[l]) state.focus = {lvl:l, id:isId(l, rest.join(':'))}; }
   if (h.get('laws')) state.laws = h.get('laws');
+  if (h.get('find')) { const [w, ...r] = h.get('find').split('~'); state.find = {within:w, rules:r.map(x => x.split(',')).filter(x => x.length === 3 && isFinite(+x[2])).slice(0, 4).map(x => [x[0], x[1] === 'le' ? 'le' : 'ge', +x[2]])}; }
   if (h.get('hood')) state.hood = {key:h.get('hood')};
   if (h.get('cmp')) state.cmp[state.level] = h.get('cmp').split(',').map(x => isId(state.level, decodeURIComponent(x))).slice(0, 40);
 }
@@ -591,9 +629,11 @@ function writeHash() {
     p.set('e', state.res.e); if (state.res.c) p.set('race', state.res.c); p.set('show', state.res.v);
     if (state.res.a && ['share','h2h'].includes(state.res.v)) p.set('a', state.res.a);
     if (state.res.b && state.res.v === 'h2h') p.set('b', state.res.b);
+    if (state.res.v === 'change') { p.set('a', state.res.a); p.set('base', [state.res.be, state.res.bc, state.res.bb].join('~')); }
     if (state.res.round === 'final') p.set('round', 'final');
   }
   if (famOf(state.metric) === 'conditions' && state.cmode === 'count') p.set('rate', 'count');
+  if (state.find && state.find.rules.length) p.set('find', [state.find.within, ...state.find.rules.map(r => r.join(','))].join('~'));
   p.set('lines', [...state.lines].join(','));
   if (state.polls.size) p.set('polls', [...state.polls].join(','));
   if (state.laws) p.set('laws', state.laws);
@@ -608,7 +648,7 @@ function writeHash() {
 }
 
 // ---------- what the map shows ----------
-const available = () => levelsFor(state.metric).includes(state.level) && (state.metric !== 'r' || resAvailable(curC(), state.level));
+const available = () => levelsFor(state.metric).includes(state.level) && (state.metric !== 'r' || resAvailable(curC(), state.level) && (state.res.v !== 'change' || changeOK(state.level)));
 const leadMode = () => state.metric === 'r' && state.res.v === 'lead';
 function mapValue(lvl, id) {
   const m = state.metric, f = famOf(m);
@@ -627,7 +667,7 @@ function fmtValue(x, short) {
   if (f === 'field') { const k = m.slice(2); return k === 'units' ? fmt(x) : k === 'vph' ? x.toFixed(0) : x.toFixed(1) + '%'; }
   if (f === 'conditions') return state.cmode === 'count' ? fmt(x) : x >= 100 ? fmt(x) : x.toFixed(1);
   if (f === 'money') { const t = MONEYK[m.slice(2)].type; return t === 'pct' ? x.toFixed(1) + '%' : t === 'usd2' ? '$' + x.toFixed(2) : money(x); }
-  if (f === 'elections') { const v = state.res.v; return v === 'ballots' ? fmt(x) : v === 'h2h' ? h2hText(x) : x.toFixed(1) + (v === 'winm' ? ' pts' : '%'); }
+  if (f === 'elections') { const v = state.res.v; return v === 'ballots' ? fmt(x) : v === 'h2h' ? h2hText(x) : v === 'change' ? (Math.abs(x) < .05 ? 'No change' : (x > 0 ? '+' : '−') + Math.abs(x).toFixed(1) + (short ? '' : ' points')) : x.toFixed(1) + (v === 'winm' ? ' pts' : '%'); }
   if (m === 'total') return fmt(x);
   if (m === 'margin') return x === 0 ? '0' : gap(x);
   return x.toFixed(1) + '%';
@@ -640,7 +680,7 @@ function metricTitle(m = state.metric) {
   if (f === 'money') return MONEYK[m.slice(2)].label;
   if (f === 'elections') {
     const c = curC(); if (!c) return 'Election results';
-    const v = state.res.v, lab = {lead: c.group && !c.party ? 'Winning party' : 'Who led', share: c.group ? `${state.res.a} share` : `${shortName(state.res.a || '')} share`, h2h: `${shortName(state.res.a || '')} vs. ${shortName(state.res.b || '')}`, winm:'Winning margin', ballots:'Ballots cast', turnout:'Turnout', exhausted:'Exhausted ballots'}[v];
+    const v = state.res.v, lab = {lead: c.group && !c.party ? 'Winning party' : 'Who led', share: c.group ? `${state.res.a} share` : `${shortName(state.res.a || '')} share`, h2h: `${shortName(state.res.a || '')} vs. ${shortName(state.res.b || '')}`, winm:'Winning margin', change:`${shortName(state.res.a || '')} compared with ${shortName(state.res.bb || '')}, ${ELSHORT[state.res.be] || ''}`, ballots:'Ballots cast', turnout:'Turnout', exhausted:'Exhausted ballots'}[v];
     return `${c.title.replace(/^(Democratic|Republican) Primary: /, '$1 primary: ')}: ${lab}`;
   }
   return m === 'total' ? 'Registered voters' : m === 'inactive' ? 'Inactive voters, share of voters' : m === 'margin' ? 'Democrats minus Republicans' : `${PNAME[m]}, share of voters`;
@@ -677,6 +717,7 @@ function seqFrom(hex) { return [.1, .22, .36, .52, .68, .84, 1].map(t => mix(hex
 function paint() {
   COLORS.clear(); VALUES.clear(); FADED.clear(); diverging = false;
   const lvl = state.level, m = state.metric, f = famOf(m), ids = fillIds();
+  if (state.find && FMATCH) { SORTED = []; breaks = []; cols = []; for (const id of ids) { COLORS.set(id, FMATCH.has(id) ? THEME.accent : THEME.nodata); if (!FMATCH.has(id)) FADED.add(id); } return; }
   if (!available()) { for (const id of ids) COLORS.set(id, THEME.nodata); SORTED = []; breaks = []; cols = []; return; }
   if (leadMode()) { for (const id of ids) COLORS.set(id, leadColor(lvl, id) || THEME.nodata); SORTED = []; return; }
   const RELS = new Map();
@@ -690,6 +731,9 @@ function paint() {
     breaks = [-40, -20, -10, -2, 2, 10, 20, 40];
     cols = [1, .75, .5, .25].map(t => mix(cb, t, '#ffffff')).concat(['#efedf1'], [.25, .5, .75, 1].map(t => mix(ca, t, '#ffffff')));
     diverging = true;
+  } else if (f === 'elections' && state.res.v === 'change') {
+    breaks = [-20, -10, -5, -1, 1, 5, 10, 20]; diverging = true;
+    cols = [1, .75, .5, .25].map(t => mix('#b45d18', t, '#ffffff')).concat(['#efedf1'], [.25, .5, .75, 1].map(t => mix('#14625f', t, '#ffffff')));
   } else {
     cols = f === 'residents' ? (m === 'c:reg' ? PAL.reg : PAL.census) : f === 'field' ? PAL.field : f === 'conditions' ? PAL.cond : f === 'money' ? PAL.money
       : f === 'elections' ? (state.res.v === 'share' ? seqFrom(colorOfCand(curC(), state.res.a)) : state.res.v === 'turnout' ? PAL.turnout : PAL.neutral) : PAL[m];
@@ -799,6 +843,7 @@ const tip = $('#tip');
 function tipText(id) {
   const lvl = state.level, vm = vintageMode();
   const name = vm ? `ED ${id}` : unitName(lvl, id);
+  if (state.find && FMATCH) return `<b>${esc(name)}</b>${state.find.rules.map(([m]) => `<span class="v">${esc(findMeasure(m)[1])}: ${esc(fmtFind(m, findCol(m).V.get(id)))}</span>`).join('')}`;
   if (!available()) return `<b>${esc(name)}</b>`;
   if (leadMode()) { const r = unitRes(lvl, id); if (!r || !r.tot) return `<b>${esc(name)}</b><span class="v">Not on the ballot here</span>`; const [a, b] = r.items; return `<b>${esc(name)}</b><span class="v">${esc(a.short)} ${pf(a.votes / r.tot * 100)}${b ? ` · ${esc(b.short)} ${pf(b.votes / r.tot * 100)}` : ''}</span>`; }
   const x = VALUES.get(id);
@@ -817,6 +862,7 @@ const lineLayers = {};
 const labelLayer = L.layerGroup().addTo(map);
 async function setLine(k, on) {
   if (k === 'tract' && on) await loadTracts();
+  if (k === 'cb' && on) await loadBoards();
   const kind = LINE_KINDS.find(l => l.k === k);
   if (on && !lineLayers[k]) lineLayers[k] = L.geoJSON({type:'FeatureCollection', features:FEAT[k]}, {style: () => Object.assign({fill:false, interactive:false, renderer:ovRenderer, pane:'ov'}, kind.style), interactive:false}).addTo(map);
   else if (!on && lineLayers[k]) { map.removeLayer(lineLayers[k]); delete lineLayers[k]; }
@@ -879,7 +925,8 @@ function renderLabels() {
   const special = new Set([...state.cmp[lvl], state.focus && state.focus.lvl === lvl ? state.focus.id : null].filter(x => x != null).map(String));
   const kinds = new Set([...state.lines].filter(k => !['boro','tract'].includes(k) && k !== lvl));
   const prefix = kinds.size > 0 || lvl === 'ed';
-  for (const k of kinds) for (const [id, [lat, lng]] of Object.entries(labels[k])) if (b.contains([lat, lng])) addLbl(lat, lng, `${LEVELS[k].abbr} ${id}`, 'k-' + k);
+  for (const k of kinds) for (const [id, [lat, lng]] of Object.entries(labels[k] || {})) if (b.contains([lat, lng])) addLbl(lat, lng, k === 'cb' ? CB_AB[id[0]] + (id % 100) : `${LEVELS[k].abbr} ${id}`, k === 'cb' ? 'k-cc' : 'k-' + k);
+  if (lvl === 'cb') for (const [id, [lat, lng]] of Object.entries(labels.cb || {})) if (!special.has(id) && b.contains([lat, lng])) addLbl(lat, lng, CB_AB[id[0]] + (id % 100), 'k-cc', sizeOf(id));
   if (['cc','ad','sd','cd'].includes(lvl)) for (const [id, [lat, lng]] of Object.entries(labels[lvl])) if (!special.has(id) && b.contains([lat, lng])) addLbl(lat, lng, (prefix ? LEVELS[lvl].abbr + ' ' : '') + id, 'k-' + lvl, sizeOf(id));
   if (lvl === 'zip' && z >= 11 && labels.zip) for (const [id, [lat, lng]] of Object.entries(labels.zip)) if (!special.has(id) && b.contains([lat, lng])) addLbl(lat, lng, id, 'ed');
   if ((lvl === 'ed' || lvl === 'tract') && z >= 15 && !vm && labels[lvl]) {
@@ -931,7 +978,9 @@ const legendTxt = () => {
   const fv = x => fmtValue(x, true), A = shortName(state.res.a || ''), B = shortName(state.res.b || ''), n = x => Math.abs(Math.round(x));
   return cols.map((c, i) => {
     const lo = i === 0 ? null : breaks[i - 1], hi = i < breaks.length ? breaks[i] : null;
-    const t = diverging ? (lo == null ? `${B} by ${n(hi)}+` : hi == null ? `${A} by ${n(lo)}+` : lo < 0 && hi <= 0 ? `${B} by ${n(hi)} to ${n(lo)}` : lo >= 0 ? `${A} by ${n(lo)} to ${n(hi)}` : `Within ${n(hi)} points`)
+    const chg = state.metric === 'r' && state.res.v === 'change';
+    const t = chg ? (lo == null ? `Down ${n(hi)}+ points` : hi == null ? `Up ${n(lo)}+ points` : hi <= 0 && lo < 0 ? `Down ${n(hi)} to ${n(lo)}` : lo >= 0 ? `Up ${n(lo)} to ${n(hi)}` : 'About the same')
+      : diverging ? (lo == null ? `${B} by ${n(hi)}+` : hi == null ? `${A} by ${n(lo)}+` : lo < 0 && hi <= 0 ? `${B} by ${n(hi)} to ${n(lo)}` : lo >= 0 ? `${A} by ${n(lo)} to ${n(hi)}` : `Within ${n(hi)} points`)
       : lo == null ? `Under ${fv(hi)}` : hi == null ? `${fv(lo)} or more` : `${fv(lo)} to ${fv(hi)}`;
     return `<div class="row"><i style="background:${c}"></i><span>${t}</span></div>`;
   }).join('');
@@ -939,6 +988,11 @@ const legendTxt = () => {
 
 // ---------- the layer card ----------
 function renderCard() {
+  $('#layerCard').classList.toggle('finding', !!(state.find && FMATCH));
+  if (state.find && FMATCH) {
+    renderPicker(); $('#layerTitle').textContent = 'Places that match'; $('#layerDesc').textContent = 'Pick a topic above to go back to the full map.'; $('#layerControls').innerHTML = ''; $('#unavail').hidden = true; $('#layerSrc').textContent = '';
+    $('#legend').hidden = false; $('#legend').innerHTML = `<div class="row"><i style="background:${THEME.accent}"></i><span>Matches your list (${fmt(FMATCH.size)})</span></div><div class="row"><i style="background:${THEME.nodata}"></i><span>Doesn’t match</span></div>`; return;
+  }
   const m = state.metric, f = famOf(m);
   renderPicker();
   $('#layerTitle').textContent = metricTitle();
@@ -977,7 +1031,7 @@ function renderCard() {
     const gaps = fillIds().some(id => COLORS.get(id) === THEME.nodata);
     lg.innerHTML = legendTxt() + (gaps ? `<div class="row"><i style="background:${THEME.nodata}"></i><span>${none}</span></div>` : '')
       + (FADED.size ? `<div class="row"><i style="background:${cols[Math.floor(cols.length / 2)] || '#ccc'};opacity:.3"></i><span>Faded: unreliable</span></div>` : '')
-      + `<div class="lnote">${m === 'margin' ? 'D+20 means Democrats outnumber Republicans by 20 points.' : diverging ? 'Points ahead, as a share of all votes for the office.' : SORTED.length > 2 ? `Lowest ${fmtValue(SORTED[SORTED.length - 1])}, highest ${fmtValue(SORTED[0])}. Each color holds about the same number of ${LEVELS[state.level].plural}.` : ''}</div>`;
+      + `<div class="lnote">${m === 'margin' ? 'D+20 means Democrats outnumber Republicans by 20 points.' : state.metric === 'r' && state.res.v === 'change' ? 'Percentage points, counted from the votes for each office.' : diverging ? 'Points ahead, as a share of all votes for the office.' : SORTED.length > 2 ? `Lowest ${fmtValue(SORTED[SORTED.length - 1])}, highest ${fmtValue(SORTED[0])}. Each color holds about the same number of ${LEVELS[state.level].plural}.` : ''}</div>`;
   }
   $('#layerDesc').textContent = metricDesc();
   $('#layerSrc').textContent = metricSrc();
@@ -1005,7 +1059,12 @@ function electionControls() {
   const prop = c && !c.group && prep(c).proposal;
   if (state.res.v === 'share' && !prop) h += sel('optA', state.res.a, c && c.group ? 'Party' : 'Candidate');
   if (state.res.v === 'h2h') h += `<div class="two">${sel('optA', state.res.a, 'Candidate')}${sel('optB', state.res.b, 'Against')}</div>`;
-  if (c && !c.group) {
+  if (state.res.v === 'change') {
+    const B = new Map(); for (const [e, id, title, cands] of baseRaces()) { const k = `${ELSHORT[e]} · ${title}`; B.set(k, cands.slice(0, 3).map(n => [JSON.stringify([e, id, n]), n])); }
+    const on = JSON.stringify([state.res.be, state.res.bc, state.res.bb]);
+    h += `<div class="two">${sel('optA', state.res.a, 'Candidate')}<label class="field-row"><span class="label">Compared with</span><select id="optBase">${[...B].map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([v, n]) => `<option value="${esc(v)}" ${v === on ? 'selected' : ''}>${esc(shortName(n))}, ${esc(g.split(' · ')[0])}</option>`).join('')}</optgroup>`).join('')}</select></label></div><p class="caption">Green means a bigger share of the vote than in the other race, orange a smaller one.${state.level === 'ed' && !changeOK('ed') ? ' Election district lines changed between these two elections, so pick a bigger kind of district.' : ''}</p>`;
+  }
+  if (c && !c.group && state.res.v !== 'change') {
     const p = prep(c);
     let items = p.cands.map(cd => ({name:cd.name, color:cd.color, votes:cd.votes})), denom = Object.values(c.rows).reduce((s, r) => s + r.slice(1).reduce((a, b) => a + b, 0), 0), note = c.vote_for > 1 ? ` Vote for ${c.vote_for}; shares are of all votes.` : '';
     if (useFinal(c)) { const fr = c.rcv.rounds[c.rcv.rounds.length - 1]; items = c.rcv.finalists.map(n => ({name:n, color:colorOfCand(c, n), votes:fr[n]})); denom = items.reduce((s, x) => s + x.votes, 0); note = ` Final round after ${c.rcv.rounds.length - 1} rounds; shares of ballots still counting.`; }
@@ -1029,6 +1088,7 @@ function wireControls() {
   $$('#layerControls [data-r]').forEach(b => b.addEventListener('click', async () => { state.res.round = b.dataset.r; await ensureResults(); refreshMap(); renderSheet(); }));
   const a = $('#optA'); if (a) a.addEventListener('change', e => { state.res.a = e.target.value; if (state.res.b === state.res.a) state.res.b = candOptions(curC()).find(x => x !== state.res.a); refreshMap(); });
   const b = $('#optB'); if (b) b.addEventListener('change', e => { state.res.b = e.target.value; refreshMap(); });
+  const bs = $('#optBase'); if (bs) bs.addEventListener('change', async e => { [state.res.be, state.res.bc, state.res.bb] = JSON.parse(e.target.value); await ensureResults(); refreshMap(); renderSheet(); writeHash(); });
   const d = $('#resDl'); if (d) d.addEventListener('click', downloadResults);
 }
 async function ensureResults() {
@@ -1042,6 +1102,7 @@ async function ensureResults() {
   const opts = candOptions(c);
   if (!opts.includes(state.res.a)) state.res.a = opts[0];
   if (!opts.includes(state.res.b) || state.res.b === state.res.a) state.res.b = opts.find(x => x !== state.res.a) || null;
+  if (state.res.v === 'change') { if (!state.res.be || !ELIX.contests.some(x => x[0] === state.res.be && x[1] === state.res.bc && x[3].includes(state.res.bb)) || state.res.be === state.res.e && state.res.bc === state.res.c) Object.assign(state.res, defaultBase()); await loadElection(state.res.be); }
   if (state.level === 'ed' && !E.same_lines_as_map) await loadVintageFeat(state.res.e);
 }
 async function needMetric(m) {
@@ -1053,6 +1114,7 @@ async function needMetric(m) {
   if (f === 'elections') await ensureResults();
 }
 async function setMetric(m) {
+  closeFind();
   $('#layerTitle').textContent = 'Loading';
   try { await needMetric(m); } catch (e) { toast('That data didn’t load. Check your connection and try again.'); renderCard(); return; }
   state.metric = m; state.lastM[famOf(m)] = m;
@@ -1061,8 +1123,126 @@ async function setMetric(m) {
   if (m === 'r') await ensureResults();
   refreshMap(); renderSheet();
 }
+// ---------- find places: a sentence the visitor fills in, with the matches lit up on the map ----------
+// state.find = {within:'cc:28' or '', rules:[[measure, 'ge' or 'le', number], ...]}
+const FIND_LEVELS = ['ed','cc','ad','sd','cb'];
+let FMATCH = null, FCACHE = new Map();
+function findMeasures(lvl) {
+  const L = [['Voters', [['blank','Voters in no party','%'], ['dem','Democrats','%'], ['rep','Republicans','%'], ['total','Registered voters',''], ['inactive','Inactive voters','%']]]];
+  if (HIST && lvl !== 'cb') { const e = []; HIST.races.forEach((R, i) => { if (lvl === 'ed' && i !== HIST.races.length - 1) return; if (R.e !== '2025-primary') e.push([`h:${i}:t`, `Turnout, ${R.when}`, '%']); R.cands.slice(0, 2).forEach((c, k) => e.push([`h:${i}:${k}`, `${shortName(c[0])}, ${R.when}${R.e === '2025-primary' ? ' primary' : ''}`, '%'])); }); L.push(['Elections', e.reverse()]); }
+  const unit = i => !i.type ? '%' : i.type === 'usd' ? '$' : '';
+  L.push(['People', KEY_SET.map(k => CIK[k]).filter(Boolean).map(i => ['c:' + i.k, i.short || i.label, unit(i)])]);
+  L.push(['Homes', FIELD.map(f => ['f:' + f.k, f.label, f.type ? '' : '%'])]);
+  L.push(['Neighborhood', COND.map(c => ['k:' + c.k, c.label, `per 1,000 ${c.per === 'hu' ? 'homes' : 'residents'}`])]);
+  return L;
+}
+const findMeasure = m => { for (const [, l] of findMeasures(state.level === 'cb' ? 'cc' : state.level)) for (const x of l) if (x[0] === m) return x; return null; };
+function findRaw(m, lvl, id) {
+  if (m.startsWith('h:')) {
+    const [, i, k] = m.split(':'), R = HIST.races[i];
+    if (lvl === 'ed') { const E = RES[R.e], c = E && E.byId.get(R.c), r = c && unitRes('ed', id, E, c); if (!r || !r.tot) return null; if (k === 't') return turnoutOf(c, 'ed', id, r, E); const it = r.items.find(x => x.name === R.cands[k][0]); return it ? it.votes / r.tot * 100 : 0; }
+    const h = HIST.rows[lvl] && HIST.rows[lvl][id], r = h && h[i]; if (!r || !r[1]) return null; return k === 't' ? (r[2] ? r[0] / r[2] * 100 : null) : r[3 + +k] / r[1] * 100;
+  }
+  const f = famOf(m);
+  if (f === 'residents') return cval(CIK[m.slice(2)], unitCtx(lvl, id));
+  if (f === 'field') return fieldValue(m.slice(2), lvl, id);
+  if (f === 'conditions') return condValue(m.slice(2), lvl, id, 'rate');
+  const u = AGG[lvl].get(id); return u && u.v[6] >= (m === 'total' ? 1 : 25) ? metricValue(u.v, m, 0) : null;
+}
+function findCol(m) {   // every place's value once, with the middle and the range
+  const w = state.find ? state.find.within : '', all = state.level + '|' + m, key = all + '|' + w; if (FCACHE.has(key)) return FCACHE.get(key);
+  let V = FCACHE.get(all); if (!V) { V = new Map(); for (const id of AGG[state.level].keys()) { const x = findRaw(m, state.level, id); if (x != null && isFinite(x)) V.set(id, x); } FCACHE.set(all, V); }
+  const a = [...V].filter(([id]) => inPlace(id, w)).map(x => x[1]).sort((x, y) => x - y), q = p => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : 0, o = {V, q};
+  FCACHE.set(key, o); return o;
+}
+const fmtFind = (m, x) => { const [, , u] = findMeasure(m) || ['', '', '']; return x == null ? '–' : u === '%' ? x.toFixed(1) + '%' : u === '$' ? usd(Math.round(x)) : x >= 100 ? fmt(Math.round(x)) : x.toFixed(1).replace(/\.0$/, ''); };
+const roundFor = (m, x) => { const [, , u] = findMeasure(m); if (u === '%') return Math.round(x); if (u === '$') return Math.round(x / 1000) * 1000; return x >= 1000 ? Math.round(x / 100) * 100 : x >= 20 ? Math.round(x) : +x.toFixed(1); };
+const findNeeds = () => Promise.all([loadHist().catch(() => null), ...state.find.rules.map(([m]) => m.startsWith('h:') ? loadHist().then(() => state.level === 'ed' ? loadElection(HIST.races[+m.split(':')[1]].e) : null) : needMetric(m)), loadDoors(), state.find.within.startsWith('cb') ? loadBoards() : null]);
+function inPlace(id, w) {
+  if (!w) return true; const [l, ...r] = w.split(':'), k = isId(l, r.join(':'));
+  if (state.level === 'ed') return l === 'cb' ? !!(AGG.cb.get(k) && AGG.cb.get(k).eds.includes(id)) : EDM[id][l] === k;
+  if (state.level === 'cb') return l === 'boro' && CB_BORO[Math.floor(id / 100)] === k;
+  const eds = AGG[state.level].get(id).eds; return eds.filter(e => EDM[e] && EDM[e][l] === k).length * 2 > eds.length;
+}
+function runFind() {
+  const F = state.find; FMATCH = new Set(); if (!F) return FMATCH;
+  const cols = F.rules.map(([m]) => findCol(m).V);
+  for (const id of AGG[state.level].keys()) if (inPlace(id, F.within) && F.rules.every(([, op, n], i) => { const x = cols[i].get(id); return x != null && (op === 'ge' ? x >= n : x <= n); })) FMATCH.add(id);
+  return FMATCH;
+}
+const FIND_START = [
+  ['Voters in no party', [['blank', 'ge', .8]]], ['Low turnout in November', [['h:3:t', 'le', .2]]], ['Renters with heat problems', [['c:renter', 'ge', .5], ['k:311_heat', 'ge', .7]]],
+  ['Eligible but not registered', [['c:reg', 'le', .2]]], ['Mostly big buildings', [['f:p50', 'ge', .8]]], ['Older residents', [['c:age65p', 'ge', .8]]]
+];
+async function openFind(within, rules) {
+  state.focus = null; dropHood && state.hood && dropHood(); state.addr = null;
+  if (!FIND_LEVELS.includes(state.level)) { state.level = 'ed'; }
+  $('#sheetBody').innerHTML = '<p class="caption">Loading</p>'; $('#sheetHead').innerHTML = ''; $('#sheetTabs').hidden = true;
+  state.find = {within:within || '', rules:rules || []};
+  try {
+    await needLevel(state.level); await loadHist().catch(() => null);
+    if (!rules) { state.find.rules = [['blank', 'ge', 0]]; await findNeeds(); state.find.rules = [['blank', 'ge', roundFor('blank', findCol('blank').q(.8))]]; } else await findNeeds();
+  } catch (e) { state.find = null; toast('That didn’t load. Try again.'); refreshMap(); renderSheet(); return; }
+  drawFind(true); if (NARROW()) $('#sheet').scrollIntoView({block:'start', behavior:CALM ? 'auto' : 'smooth'});
+}
+let findEdge = null;
+function showEdge() {
+  if (findEdge) { map.removeLayer(findEdge); findEdge = null; }
+  if (!state.find || !state.find.within) return; const [l, ...r] = state.find.within.split(':'), k = isId(l, r.join(':')), f = (FEAT[l] || []).find(x => (l === 'cb' ? +x.id : x.properties[l]) === k);
+  if (f) findEdge = L.geoJSON(f, {renderer:ovRenderer, pane:'ov', interactive:false, style:{fill:false, color:THEME.sel, weight:2.6}}).addTo(map);
+}
+function closeFind() { if (!state.find) return; state.find = null; FMATCH = null; showEdge(); }
+function drawFind(fit) {
+  runFind(); refreshMap(); showEdge(); renderSheet();
+  if (fit && state.find.within) { const b = L.latLngBounds([]); for (const id of AGG[state.level].keys()) if (inPlace(id, state.find.within)) { const l = layerById.get(id); if (l) b.extend(l.getBounds()); } if (b.isValid()) fitTo(b, 15, true); }
+}
+const findSentence = () => `${LEVELS[state.level].plural.charAt(0).toUpperCase() + LEVELS[state.level].plural.slice(1)}${state.find.within ? ` in ${(([l, ...r]) => unitLong(l, isId(l, r.join(':'))))(state.find.within.split(':'))}` : ''}`;
+function findHTML() {
+  const F = state.find, lvl = state.level, M = findMeasures(lvl), ids = [...FMATCH], main = F.rules[0], col = main && findCol(main[0]).V;
+  ids.sort((a, b) => col ? (main[1] === 'ge' ? col.get(b) - col.get(a) : col.get(a) - col.get(b)) : a - b);
+  let reg = 0, homes = 0; for (const id of ids) { reg += AGG[lvl].get(id).v[6]; const a = doorsOf(lvl, id); if (a) homes += a[DF.units]; }
+  const wOpt = (l, k) => `<option value="${l}:${esc(k)}" ${F.within === `${l}:${k}` ? 'selected' : ''}>${esc(unitLong(l, k))}</option>`, grp = (n, l) => `<optgroup label="${n}">${sortIds(l).map(k => wOpt(l, k)).join('')}</optgroup>`;
+  const within = `<option value="">all of New York City</option>${grp('Boroughs', 'boro')}${lvl === 'ed' ? grp('Council', 'cc') + grp('Assembly', 'ad') + grp('State Senate', 'sd') + (BOARDS ? grp('Community districts', 'cb') : '') : ''}`;
+  const rule = ([m, op, n], i) => { const [, , u] = findMeasure(m) || ['', '', ''], c = findCol(m); return `<div class="rule" data-i="${i}">
+      <select class="field rm" aria-label="Measure">${M.map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option value="${esc(x[0])}" ${x[0] === m ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</optgroup>`).join('')}</select>
+      <select class="field ro" aria-label="At least or at most"><option value="ge" ${op === 'ge' ? 'selected' : ''}>at least</option><option value="le" ${op === 'le' ? 'selected' : ''}>at most</option></select>
+      <span class="rn"><input class="field" type="number" inputmode="decimal" step="any" value="${n}" aria-label="Number"><span>${esc(u.startsWith('per') ? '' : u)}</span></span>
+      ${F.rules.length > 1 ? '<button type="button" class="x rx" aria-label="Remove this rule">×</button>' : ''}
+      <p class="caption">${u.startsWith('per') ? `A year, ${esc(u)}. ` : ''}${F.within ? 'Here, half' : 'Half'} of ${esc(LEVELS[lvl].plural)} are under ${esc(fmtFind(m, c.q(.5)))}, and one in five is over ${esc(fmtFind(m, c.q(.8)))}.</p></div>`; };
+  const rough = lvl === 'ed' && F.rules.some(([m]) => m.startsWith('c:'));
+  return `<div class="find"><div class="fhead"><h2 class="sheet-title">Find places</h2><button type="button" class="x" id="fClose" aria-label="Close">×</button></div>
+    <div class="frow"><label>Show<select class="field" id="fLvl">${FIND_LEVELS.map(l => `<option value="${l}" ${l === lvl ? 'selected' : ''}>${esc(LEVELS[l].plural)}</option>`).join('')}</select></label><label>in<select class="field" id="fIn">${within}</select></label></div>
+    <p class="caption" style="margin:0">where</p>${F.rules.map(rule).join('<p class="caption" style="margin:0">and</p>')}
+    ${F.rules.length < 4 ? '<button type="button" class="btn sm" id="fAdd">+ Add a rule</button>' : ''}
+    <div class="fres" aria-live="polite"><b>${ids.length ? `${fmt(ids.length)} ${esc(ids.length === 1 ? LEVELS[lvl].plural.replace(/s$/, '') : LEVELS[lvl].plural)}` : 'Nothing fits'}</b>${ids.length ? `<span>${fmt(reg)} registered voters · ${fmt(homes)} homes</span>` : '<span>Try a lower or higher number.</span>'}</div>
+    ${ids.length ? `<ul class="flist">${ids.slice(0, 25).map(id => `<li><button type="button" class="mv" data-fid="${esc(id)}"><span>${esc(unitName(lvl, id))}${lvl === 'ed' && EDM[id] ? `<small> ${esc(EDM[id].boro)}, Council ${EDM[id].cc}</small>` : ''}</span><b>${esc(fmtFind(main[0], col.get(id)))}</b></button></li>`).join('')}</ul>${ids.length > 25 ? `<p class="caption">First 25 of ${fmt(ids.length)}. Download to get them all.</p>` : ''}
+    <div class="billacts"><button type="button" class="btn sm" id="fDl">Download the list</button><button type="button" class="btn sm" id="fShare">Copy link</button></div>` : ''}
+    ${rough ? '<p class="note">Census numbers for one election district are rough estimates. Use them to compare areas, not to describe a single block.</p>' : ''}
+    <div class="sec"><h3>Or start from one of these</h3><div class="chips">${FIND_START.filter(([, r]) => r.every(([m]) => findMeasures(lvl).some(([, l]) => l.some(x => x[0] === m)))).map(([t], i) => `<button type="button" class="chip" data-fs="${esc(t)}">${esc(t)}</button>`).join('')}</div></div></div>`;
+}
+function wireFind() {
+  const F = state.find, redo = async fit => { try { await findNeeds(); } catch (e) { toast('That data didn’t load. Try again.'); return; } if (state.find === F) drawFind(fit); };
+  const keep = sel => { const y = $('#sheetBody').scrollTop; return () => { $('#sheetBody').scrollTop = y; const e = $(sel); if (e) e.focus({preventScroll:true}); }; };
+  $('#fClose').addEventListener('click', () => { closeFind(); refreshMap(); renderSheet(); });
+  $('#fLvl').addEventListener('change', async e => { const l = e.target.value; F.within = l === 'ed' || F.within.startsWith('boro') ? F.within : ''; try { await needLevel(l); } catch (x) { toast('That map didn’t load. Try again.'); return; } state.level = l; const ok = new Set(findMeasures(l).flatMap(([, q]) => q.map(x => x[0]))); F.rules = F.rules.filter(r => ok.has(r[0])); if (!F.rules.length) F.rules = [['blank', 'ge', 20]]; await redo(true); $('#fLvl').focus(); });
+  $('#fIn').addEventListener('change', async e => { F.within = e.target.value; await redo(true); $('#fIn').focus(); });
+  $$('#sheetBody .rule').forEach(d => {
+    const i = +d.dataset.i, r = F.rules[i], again = k => { const f = keep(`#sheetBody .rule[data-i="${i}"] ${k}`); return redo().then(f); };
+    d.querySelector('.rm').addEventListener('change', async e => { r[0] = e.target.value; try { await findNeeds(); } catch (x) { toast('That data didn’t load. Try again.'); return; } r[2] = roundFor(r[0], findCol(r[0]).q(r[1] === 'ge' ? .8 : .2)); again('.rm'); });
+    d.querySelector('.ro').addEventListener('change', e => { r[1] = e.target.value; r[2] = roundFor(r[0], findCol(r[0]).q(r[1] === 'ge' ? .8 : .2)); again('.ro'); });
+    d.querySelector('.rn input').addEventListener('change', e => { const n = parseFloat(e.target.value); if (isFinite(n)) { r[2] = n; again('.rn input'); } });
+    const x = d.querySelector('.rx'); if (x) x.addEventListener('click', () => { F.rules.splice(i, 1); redo(); });
+  });
+  const on = (id, f) => { const e = $(id); if (e) e.addEventListener('click', f); };
+  on('#fAdd', async () => { const used = new Set(F.rules.map(r => r[0])), m = ['total','c:renter','f:p50','dem'].find(k => !used.has(k)); F.rules.push([m, 'ge', 0]); await findNeeds(); F.rules[F.rules.length - 1][2] = roundFor(m, findCol(m).q(.5)); await redo(); const l = $$('#sheetBody .rm'); l[l.length - 1].focus(); });
+  on('#fShare', copyLink);
+  on('#fDl', () => { const lvl = state.level, H = F.rules.map(r => findMeasure(r[0])); saveCsv(`open-nyc-${LEVELS[lvl].file}-list.csv`, [[lvl === 'ed' ? 'election_district' : LEVELS[lvl].name.toLowerCase().replace(/ /g, '_'), ...(lvl === 'ed' ? ['borough','council','assembly','senate'] : []), 'registered_voters', 'democrats', 'republicans', 'no_party', 'homes', ...H.map(h => `${h[1]}${h[2] ? ` (${h[2]})` : ''}`)], ...[...FMATCH].map(id => { const v = AGG[lvl].get(id).v, a = doorsOf(lvl, id), e = EDM[id]; return [lvl === 'cb' ? unitName(lvl, id) : id, ...(lvl === 'ed' ? [e.boro, e.cc, e.ad, e.sd] : []), v[6], v[0], v[1], v[5], a ? a[DF.units] : '', ...F.rules.map(r => { const x = findCol(r[0]).V.get(id); return x == null ? '' : +x.toFixed(2); })]; })]); });
+  $$('#sheetBody [data-fid]').forEach(b => b.addEventListener('click', () => focusPlace(state.level, isId(state.level, b.dataset.fid), {zoom:true})));
+  $$('#sheetBody [data-fs]').forEach(b => b.addEventListener('click', async () => { const [, R] = FIND_START.find(x => x[0] === b.dataset.fs); F.rules = R.map(([m, op]) => [m, op, 0]); await findNeeds(); F.rules = R.map(([m, op, p]) => [m, op, roundFor(m, findCol(m).q(p))]); redo(); $('#sheetBody').scrollTop = 0; }));
+}
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 async function setLevel(l) {
+  closeFind();
   $('#layerTitle').textContent = 'Loading'; await nextFrame();
   try { await needLevel(l); } catch (e) { toast('That map didn’t load. Try again.'); renderCard(); return; }
   state.level = l;
@@ -1075,7 +1255,7 @@ async function setLevel(l) {
   renderSheet(); writeHash();
 }
 function translateFocus(fc, l) {
-  if (state.addr && state.addr.ed != null) { const ed = state.addr.ed; return l === 'ed' ? ed : l === 'tract' ? state.addr.tract : l === 'zip' ? state.addr.zip : EDM[ed] ? EDM[ed][l] : null; }
+  if (state.addr && state.addr.ed != null) { const ed = state.addr.ed; return l === 'ed' ? ed : l === 'tract' ? state.addr.tract : l === 'zip' ? state.addr.zip : l === 'cb' ? state.addr.cb : EDM[ed] ? EDM[ed][l] : null; }
   if (fc.lvl === 'ed' && EDM[fc.id] && ['cc','ad','sd','cd','boro'].includes(l)) return EDM[fc.id][l];
   return null;
 }
@@ -1159,6 +1339,7 @@ const TABS = {overview:'Overview', work:'Bills', voters:'Voters', elections:'Ele
 function tabsFor(lvl) {
   if (lvl === 'zip') return [];
   if (lvl === 'tract') return ['overview','voters','people','homes'];
+  if (lvl === 'cb') return ['overview','voters','people','homes','conditions'];
   return ['overview'].concat(LAWMAKERS.includes(lvl) ? ['work'] : [], ['voters','elections','people','homes','conditions'],lvl === 'cc' ? ['money'] : []);
 }
 async function focusPlace(lvl, id, opt = {}) {
@@ -1185,7 +1366,8 @@ async function renderSheet() {
   document.body.classList.toggle('has-place', !!(fc || state.addr || state.hood));
   if (!fc || fc.lvl !== state.level || !AGG[fc.lvl] || !AGG[fc.lvl].has(fc.id)) {
     if (fc && fc.lvl === state.level && AGG[fc.lvl] && AGG[fc.lvl].size && !AGG[fc.lvl].has(fc.id)) state.focus = null;
-    $('#sheetTabs').hidden = true; $('#sheetHead').innerHTML = ''; $('#sheetBody').innerHTML = state.hood ? '' : welcomeHTML(); wireWelcome();
+    $('#sheetTabs').hidden = true; $('#sheetHead').innerHTML = ''; if (state.find && FMATCH) { $('#sheetBody').innerHTML = findHTML(); wireFind(); return; }
+    $('#sheetBody').innerHTML = state.hood ? '' : welcomeHTML(); wireWelcome();
     return;
   }
   renderSheetHead();
@@ -1215,6 +1397,8 @@ function sheetNeeds(lvl, tab) {
   if (lvl === 'zip') { want(loadDon(), !!DON); return n; }
   if (['overview','people'].includes(tab)) want(loadCensus(), !!model);
   if (['overview','homes'].includes(tab)) want(loadDoors(), !!DOORS);
+  if (tab === 'overview') { want(loadSocial(), 'source' in SOCIAL); want(loadHist().catch(() => null), !!HIST); want(loadBoards().catch(() => null), !!BOARDS); if (lvl === 'cb') want(loadBoardInfo().catch(() => null), !!BOARDINFO); }
+  if (tab === 'elections') { want(loadHist().catch(() => null), !!HIST); want(loadDoors().catch(() => null), !!DOORS); }
   if (POLLS_ON && tab === 'overview' && lvl === 'ed') want(loadPolls(), !!POLLS);
   if (POLLS_ON && tab === 'homes') want(loadPolls(), !!POLLS);
   if (tab === 'conditions') want(loadConds(), !!CONDS);
@@ -1228,11 +1412,15 @@ function renderSheetHead() {
   if (lvl === 'ed') sub = EDM[id] ? `${EDM[id].boro} · Council ${EDM[id].cc ?? '–'} · Assembly ${EDM[id].ad} · Senate ${EDM[id].sd ?? '–'} · Congress ${EDM[id].cd ?? '–'}` : '';
   else if (lvl === 'tract') sub = `${tractBoro(id)}${TINFO[id] && TINFO[id][0] ? ' · ' + TINFO[id][0] : ''}`;
   else if (lvl === 'zip') sub = DON && DON.labels[id] && DON.labels[id] !== id ? `Includes ZIP codes ${DON.labels[id]}` : 'Political donations by donor ZIP code';
+  else if (lvl === 'cb') sub = BOARDINFO && BOARDINFO.get(id) ? BOARDINFO.get(id).neighborhoods || '' : `Served by ${CB_BORO[Math.floor(id / 100)]} Community Board ${id % 100}`;
   else { const u = AGG[lvl].get(id); const boros = [...new Set(u.eds.map(e => EDM[e].boro))]; sub = `${lvl === 'boro' ? '' : boros.join(', ') + ' · '}${fmt(u.eds.length)} election districts`; if (lvl === 'cc' && REPS.cc[String(id)] && REPS.cc[String(id)].area) sub += ` · ${REPS.cc[String(id)].area}`; }
   const p = partial(lvl, id);
-  $('#sheetHead').innerHTML = `<div class="row1"><div><div class="label">${esc(LEVELS[lvl].name)}</div><h2 class="sheet-title">${esc(lvl === 'boro' ? id : lvl === 'tract' ? 'Tract ' + tractCode(id) : lvl === 'zip' ? id : 'District ' + id)}</h2></div><button type="button" class="x" id="sheetX" aria-label="Close">×</button></div>
+  $('#sheetHead').innerHTML = `<div class="row1"><div><div class="label">${esc(LEVELS[lvl].name)}</div><h2 class="sheet-title">${esc(lvl === 'boro' ? id : lvl === 'cb' ? cbName(id) : lvl === 'tract' ? 'Tract ' + tractCode(id) : lvl === 'zip' ? id : 'District ' + id)}</h2></div><button type="button" class="x" id="sheetX" aria-label="Close">×</button></div>
     <div class="sheet-sub">${esc(sub)}</div>${p ? `<p class="note" style="margin-top:6px">Only the NYC part of this district is counted (${p.nyc_share}% of its residents). The rest is in ${esc(p.outside)}.</p>` : ''}
-    <div class="sheet-actions"><button type="button" class="btn sm" id="cmpBtn" aria-pressed="${inc}">${inc ? 'In compare' : '+ Compare'}</button><button type="button" class="btn sm" id="dlPlace">Download</button><button type="button" class="btn sm ghost" id="zoomPlace">Zoom to</button></div>`;
+    <div class="sheet-actions"><button type="button" class="btn sm" id="cmpBtn" aria-pressed="${inc}">${inc ? 'In compare' : '+ Compare'}</button><button type="button" class="btn sm" id="dlPlace">Download</button><button type="button" class="btn sm ghost" id="zoomPlace">Zoom to</button>${NARROW() ? '<button type="button" class="btn sm" id="sharePlace">Share</button>' : '<button type="button" class="btn sm ghost" id="printPlace">Print</button>'}</div>${state.find && FMATCH ? '<button type="button" class="link" id="findBack">Back to your list</button>' : ''}`;
+  const sp = $('#sharePlace'); if (sp) sp.addEventListener('click', async () => { writeHash(); if (navigator.share) { try { await navigator.share({title:`${unitLong(lvl, id)}, Open NYC`, url:location.href}); } catch (e) {} } else copyLink(); });
+  const pp = $('#printPlace'); if (pp) pp.addEventListener('click', () => print());
+  const fb = $('#findBack'); if (fb) fb.addEventListener('click', clearFocus);
   $('#sheetX').addEventListener('click', clearFocus);
   $('#cmpBtn').addEventListener('click', () => { if (state.focus.lvl !== state.level) return; toggleCmp(state.focus.id); });
   $('#dlPlace').addEventListener('click', () => exportUnits(lvl, [id], `nyc_${LEVELS[lvl].file}_${slug(String(id))}`));
@@ -1244,6 +1432,7 @@ function welcomeHTML() {
       <button type="button" class="way" data-try="search"><span class="ic">1</span><span><b>Search your address or neighborhood</b>${POLLS_ON ? 'See your poll site, your representatives and your districts.' : 'See who represents you and every district you live in.'}</span></button>
       <div class="way"><span class="ic">2</span><div><b>${TOUCH ? 'Tap' : 'Click'} any place on the map</b>Its profile opens ${NARROW() ? 'below the map' : 'here'}. Press “+ Compare” to line places up side by side.</div></div>
       <div class="way"><span class="ic">3</span><div><b>Pick a topic</b>${NARROW() ? 'The buttons are right below the map.' : 'The buttons are in the card on the left.'} The map recolors to match.</div></div>
+      <button type="button" class="way" data-find=""><span class="ic">4</span><span><b>Find places that fit what you need</b>Like blocks with the lowest turnout, or renters with heat problems.</span></button>
     </div>
     <div class="sec"><h3>Try</h3><div class="chips">
       <button type="button" class="chip" data-try="cc:28">Council District 28</button>
@@ -1273,6 +1462,7 @@ function spotlight(lvl, id) {
     return `<div class="spot"><div class="k">${esc((r.contest || c).title)}${r.final ? ' · final round' : ''} · ${esc(ELSHORT[state.res.e])}</div>${resBars(r, 4)}<div class="c">${fmt(r.b)} ballots${turnoutOf(c, lvl, id, r) != null ? ` · ${pf(turnoutOf(c, lvl, id, r))} turnout` : ''}${r.partialCover ? ' · only part of this district voted in this race' : ''}</div></div>`;
   }
   const x = VALUES.get(id); if (x == null) return '';
+  if (m === 'r' && state.res.v === 'change') { const g = changeAt(lvl, id); return g ? `<div class="spot"><div class="k">${esc(shortName(state.res.a))} compared with ${esc(shortName(state.res.bb))}</div><div class="v">${esc(fmtValue(g.d))}</div><div class="c">${esc(shortName(state.res.a))} got ${pf(g.now)} of the vote in ${esc(ELSHORT[state.res.e])}. ${esc(shortName(state.res.bb))} got ${pf(g.then)} in ${esc(ELSHORT[state.res.be])}. Ballots cast: ${fmt(g.b)} and ${fmt(g.bb)}.</div></div>` : ''; }
   const rk = rankOf(x);
   let city = null;
   const f = famOf(m);
@@ -1284,6 +1474,71 @@ function spotlight(lvl, id) {
   return `<div class="spot"><div class="k">${esc(metricTitle())}</div><div class="v">${esc(fmtValue(x))}</div>
     ${rk && SORTED.length > 2 ? `<div class="rank"><span class="track"><i style="left:${(100 - rk.pos * 100).toFixed(1)}%"></i></span><span>${ord(rk.r)} highest of ${rk.n}</span></div>` : ''}
     ${city != null && famOf(m) !== 'elections' ? `<div class="c">All of NYC: ${esc(fmtValue(city))}</div>` : ''}${extra}</div>`;
+}
+// accounts that an official page points to; a link only shows while that person holds the seat
+let SOCIAL = {}, HIST = null, BOARDINFO = null;
+const loadSocial = once(() => load('social.json').then(d => (SOCIAL = d)).catch(() => null)), loadHist = once(() => load('history.json').then(d => (HIST = d)));
+const NETS = {x:'X', facebook:'Facebook', instagram:'Instagram', youtube:'YouTube', bluesky:'Bluesky', threads:'Threads', tiktok:'TikTok'};
+const initials = n => { const w = n.replace(/\b(Jr|Sr|II|III)\b\.?/g, '').replace(/[^\p{L}\s-]/gu, '').trim().split(/\s+/); return ((w[0] || '')[0] || '') + (w.length > 1 ? w[w.length - 1][0] : ''); };
+const face = (key, name) => (SOCIAL.photos || []).includes(key) ? `<img class="face" src="photos/${key}.jpg" alt="" width="48" height="48" loading="lazy">` : `<span class="face" aria-hidden="true">${esc(initials(name))}</span>`;
+const socialRow = (k, d, name) => { const s = SOCIAL[k] && SOCIAL[k][String(d)]; return s && s.name === name ? `<div class="contact social">${Object.entries(s.links).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${NETS[n] || n}</a>`).join('')}</div>` : ''; };
+// board contacts come straight from the city's own list each time
+let BOARDDAY = null;
+const loadBoardInfo = once(() => fetch('https://data.cityofnewyork.us/resource/ruf7-3wgc.json?$limit=100').then(r => { if (!r.ok) throw new Error('boards'); BOARDDAY = r.headers.get('last-modified'); return r.json(); }).then(l => (BOARDINFO = new Map(l.map(b => [+b.community_board_1, b])))));
+function boardHTML(id) {
+  const b = BOARDINFO && BOARDINFO.get(id), n = `${CB_BORO[Math.floor(id / 100)]} Community Board ${id % 100}`, web = b && b.cb_website && b.cb_website.url;
+  if (!b) return `<div class="sec"><h3>Community board</h3><div class="rep"><div class="name">${esc(n)}</div><p class="caption">The city’s contact list didn’t load. Try again in a minute.</p></div></div>`;
+  return `<div class="sec"><h3>Community board</h3><div class="rep"><div class="name">${esc(n)}</div>
+    <div class="contact">${b.cb_office_phone ? `<span class="tnum">${esc(b.cb_office_phone)}</span>` : ''}${b.cb_office_email ? `<a href="mailto:${esc(b.cb_office_email)}">${esc(b.cb_office_email)}</a>` : ''}${web && /^https?:/.test(web) ? `<a href="${esc(web)}" target="_blank" rel="noopener">Website</a>` : ''}</div>
+    <div class="stats wrap">${[['Chair', b.cb_chair], ['District manager', b.cb_district_manager], ['Full board meets', b.cb_board_meeting], ['Office', b.cb_office_address]].filter(x => x[1]).map(([k, v]) => `<div class="stat"><span>${k}</span><b>${esc(String(v).replace(/\s+/g, ' '))}</b></div>`).join('')}</div>
+    <p class="caption">An advisory board of volunteers that weighs in on land use, the budget and city services. Names and meeting times are from the city’s list${BOARDDAY ? `, last updated ${new Date(BOARDDAY).toLocaleDateString('en-US', {month:'long', year:'numeric'})}` : ''}. Call before you go.</p></div></div>`;
+}
+const nearly = n => n >= 10000 ? fmt(Math.round(n / 1000) * 1000) : n >= 1000 ? fmt(Math.round(n / 100) * 100) : fmt(Math.round(n / 10) * 10);
+const listOf = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+// a few sentences written by rule from the numbers below them; nothing is added that the tabs don't show
+function plainWords(lvl, id) {
+  const u = AGG[lvl].get(id), v = u.v, ctx = unitCtx(lvl, id), city = cityCtx(), a = doorsOf(lvl, id), out = [], val = k => ctx ? ev(CIK[k], ctx) : {x:null}, ok = r => r.x != null && r.rel !== 'low';
+  const pop = val('pop').x, name = {ed:'This election district', tract:'This census tract'}[lvl] || unitLong(lvl, id), nycPart = partial(lvl, id) ? 'The New York City part of ' + name.replace(/^The /, '') : name;
+  if (pop >= 200) {
+    const g = [['hisp','Hispanic or Latino'], ['nhblack','Black'], ['nhasian','Asian'], ['nhwhite','White']].map(([k, l]) => [val(k), l]).filter(([r]) => ok(r) && r.x >= 20).sort((x, y) => y[0].x - x[0].x);
+    out.push(`${nycPart} has about ${nearly(pop)} residents${a && a[DF.units] ? ` and ${nearly(a[DF.units])} homes` : ''}.${g.length ? ` ${listOf(g.map(([r, l], i) => `${Math.round(r.x)}% ${i ? '' : 'of residents '}are ${l}`))}.` : ''}`);
+    const inc = val('med_inc').x, ci = city ? cval(CIK.med_inc, city) : null, rent = val('renter');
+    if (inc && ci) { const d = inc / ci - 1; out.push(`The typical household makes ${inc >= 200000 ? 'over $200,000' : 'about ' + usd(Math.round(inc / 1000) * 1000)} a year, ${Math.abs(d) < .05 ? 'close to' : d > 0 ? 'above' : 'below'} the city’s ${usd(Math.round(ci / 1000) * 1000)}${ok(rent) ? `, and ${Math.round(rent.x)}% rent` : ''}.`); }
+  }
+  if (v[6] >= 50) { const p = [['dem','Democrats'], ['blank','in no party'], ['rep','Republicans']].map(([k, l]) => [share(v, 0, PARTIES.indexOf(k)), l]).sort((x, y) => y[0] - x[0]); out.push(`${lvl === 'cb' || lvl === 'tract' ? 'About ' + nearly(v[6]) : fmt(v[6])} people are registered to vote: ${listOf(p.map(([x, l]) => `${Math.round(x)}% are ${l}`))}.`); }
+  const H = HIST && HIST.rows[lvl] && HIST.rows[lvl][id], i = HIST ? HIST.races.length - 1 : 0, r = H && H[i];
+  if (r && r[1]) { const R = HIST.races[i], w = R.cands.map((c, k) => [c[0], r[3 + k]]).sort((x, y) => y[1] - x[1])[0]; out.push(`In November 2026, ${fmt(r[0])} people voted${r[2] ? `, ${Math.round(r[0] / r[2] * 100)}% of everyone registered` : ''}. ${esc(w[0].split(' / ')[0])} got ${Math.round(w[1] / r[1] * 100)}% here for governor.`); }
+  // where people live first, then how they vote
+  const cut = out.findIndex(t => /registered to vote/.test(t)), A = cut < 0 ? out : out.slice(0, cut), B = cut < 0 ? [] : out.slice(cut);
+  return out.length ? `<div class="plain">${[A, B].filter(x => x.length).map(x => `<p>${x.join(' ')}</p>`).join('')}</div>` : '';
+}
+// a first draft of a field plan: ballots to expect, votes to win, doors to knock. Every number can be changed.
+const planState = {r:null, share:52, rate:15};
+function planHTML(lvl, id) {
+  const H = HIST && HIST.rows[lvl] && HIST.rows[lvl][id], a = doorsOf(lvl, id); if (!H || !a || lvl === 'boro') return '';
+  const ok = HIST.races.map((R, i) => [R, H[i], i]).filter(x => x[1] && x[1][0]); if (!ok.length) return '';
+  // council seats are up with the mayor, state and federal seats with the governor or the president
+  const pick = ok.find(x => x[2] === planState.r) || ok.find(x => x[0].e === (lvl === 'cc' ? '2025-general' : '2026-general')) || ok[ok.length - 1], b = pick[1][0], homes = a[DF.units];
+  return `<details class="sec plan" id="planBox"${planState.r != null ? ' open' : ''}><summary>Plan a campaign here</summary>
+    <label>Expect turnout like<select class="field" id="plR">${ok.map(([R, r, i]) => `<option value="${i}" ${i === pick[2] ? 'selected' : ''}>${esc(R.when)}, ${esc(R.office.replace(', first choices', ''))} (${fmt(r[0])} ballots)</option>`).join('')}</select></label>
+    <div class="frow"><label>Ballots<input class="field" id="plB" type="number" min="1" step="1" value="${b}"></label><label>Share you aim for, %<input class="field" id="plS" type="number" min="1" max="100" step="0.5" value="${planState.share}"></label><label>Doors an hour<input class="field" id="plH" type="number" min="1" step="1" value="${planState.rate}"></label></div>
+    <div class="stats" id="plOut" data-homes="${homes}"></div>
+    <p class="caption">A starting point, not a forecast. It assumes the same number of people vote as last time. With three or more candidates you can win with less than half. Homes are apartments and houses in the city’s tax lot file.</p>
+    <button type="button" class="btn sm" data-find="${lvl}:${id}">Find election districts here</button></details>`;
+}
+function wirePlan(root) {
+  const box = root.querySelector('#planBox'); if (!box) return;
+  const f = state.focus, H = HIST.rows[f.lvl][f.id], $b = k => box.querySelector(k), n = k => parseFloat($b(k).value);
+  const calc = () => { const B = Math.round(n('#plB')), S = n('#plS'), R = n('#plH'), homes = +$b('#plOut').dataset.homes, row = (k, v) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
+    $b('#plOut').innerHTML = !(B > 0 && S > 0 && S <= 100 && R > 0) ? '<p class="caption">Fill in all three numbers.</p>' : row('Votes for a majority (half plus one)', fmt(Math.floor(B / 2) + 1)) + row(`Votes at ${S}%`, fmt(Math.ceil(B * S / 100 - 1e-9))) + row('Homes', fmt(homes)) + row('Hours to knock on every home once', fmt(Math.ceil(homes / R))); };
+  $b('#plR').addEventListener('change', e => { planState.r = +e.target.value; $b('#plB').value = H[planState.r][0]; calc(); });
+  $b('#plB').addEventListener('input', calc); $b('#plS').addEventListener('input', () => { planState.share = n('#plS') || 52; calc(); }); $b('#plH').addEventListener('input', () => { planState.rate = n('#plH') || 15; calc(); });
+  calc();
+}
+function historySection(lvl, id) {
+  const H = HIST && HIST.rows[lvl] && HIST.rows[lvl][id]; if (!H) return '';
+  const row = (r, R) => r && r[1] ? `<button type="button" class="hist" data-race='${esc(JSON.stringify([R.e, R.c]))}'><span class="hw"><b>${esc(R.office)}</b><span class="sub">${esc(R.when)} · ${fmt(r[0])} ballots${r[2] ? ` · ${Math.round(r[0] / r[2] * 100)}% turnout` : ''}</span></span><span class="hc">${R.cands.map((c, k) => [c, r[3 + k] / r[1] * 100]).filter(x => x[1] >= 1).sort((x, y) => y[1] - x[1]).map(([c, x]) => `<span>${esc(shortName(c[0]))} <b>${Math.round(x)}%</b></span>`).join('')}</span></button>` : '';
+  return `<div class="sec"><h3>How this place has voted</h3><div class="grid1">${HIST.races.map((R, i) => row(H[i], R)).reverse().join('')}</div><button type="button" class="btn sm" id="cmpEl">Map the change between two elections</button></div>`;
 }
 function repList(lvl, id) {
   const out = [], add = (k, d) => { const r = REPS[k] && REPS[k][String(d)]; if (r) out.push({k, d, r}); };
@@ -1304,10 +1559,11 @@ function repHTML({k, d, r}) {
   if (nt && nt.new) notes.push(`${esc(nt.winner)} won this seat on November 3, 2026, and takes office ${longDate(nt.starts)}.`);
   else if (nt && !r.filled_vacancy) notes.push('Won a new term on November 3, 2026.');
   if (r.role_2027) notes.push(`${nt && nt.new ? esc(shortName(nt.winner)) + '’s role' : 'Role'} in the 2027 session: ${esc(r.role_2027)}.`);
-  return `<div class="rep"><div class="role">${esc(role)}${r.title ? ` · <b>${esc(r.title)}</b>` : ''}</div><div class="name">${esc(r.name)}${r.party ? `<span class="party p-${esc(r.party.slice(0, 3).toLowerCase())}">${esc(r.party)}</span>` : ''}</div>
+  return `<div class="rep"><div class="role">${esc(role)}${r.title ? ` · <b>${esc(r.title)}</b>` : ''}</div><div class="who">${face(`${k}-${d}`, r.name)}<div><div class="name">${esc(r.name)}${r.party ? `<span class="party p-${esc(r.party.slice(0, 3).toLowerCase())}">${esc(r.party)}</span>` : ''}</div>${socialRow(k, d, r.name)}</div></div>
     ${contact ? `<div class="contact">${contact}</div>` : ''}${LAWMAKERS.includes(k) ? `<button type="button" class="link worklink" data-work="${k}:${d}">${k === 'cc' ? 'Bills and votes' : 'Bills'}</button>` : ''}${r.office ? `<p class="caption">${k === 'cd' ? 'Washington office' : 'District office'}: ${esc(r.office)}</p>` : ''}${notes.length ? `<p class="caption">${notes.join(' ')}</p>` : ''}</div>`;
 }
 function repsSection(lvl, id) {
+  if (lvl === 'cb') return boardHTML(id);
   if (lvl === 'boro') { const bp = (REPS.city || []).find(c => c.office === 'Borough President' && c.area === id); return bp ? `<div class="sec"><h3>Borough President</h3><div class="rep"><div class="name">${esc(bp.name)}</div><p class="caption">Elected November 2025.</p></div></div>` : ''; }
   const list = repList(lvl, id); if (!list.length) return '';
   return `<div class="sec"><h3>${list.length > 1 ? 'Representatives' : 'Representative'}</h3><div class="grid1">${list.map(repHTML).join('')}</div></div>`;
@@ -1332,25 +1588,25 @@ async function tabHTML(lvl, id, tab) {
   if (tab === 'overview') {
     const a = doorsOf(lvl, id);
     const tiles = [
-      tile('Registered voters', fmt(v[6]) + (lvl === 'tract' ? '<small class="caption"> est.</small>' : ''), `${pf(share(v, 0, 0), 0)} Democrats · ${pf(share(v, 0, 1), 0)} Republicans`),
+      tile('Registered voters', fmt(v[6]) + (lvl === 'tract' || lvl === 'cb' && BOARDS.split[id] ? '<small class="caption"> est.</small>' : ''), `${pf(share(v, 0, 0), 0)} Democrats · ${pf(share(v, 0, 1), 0)} Republicans`),
       tile('Eligible voters', ctx ? fmtC(CIK.cvap, cval(CIK.cvap, ctx)) : '–', ctx ? `${fmtC(CIK.reg, cval(CIK.reg, ctx))} active voters per 100 eligible` : ''),
       tile('Homes', a ? fmt(a[DF.units]) : '–', a && a[DF.units] >= 20 ? `${(v[13] / a[DF.units] * 100).toFixed(0)} active voters per 100 homes` : ''),
       tile('Median household income', ctx ? fmtC(CIK.med_inc, cval(CIK.med_inc, ctx)) : '–', city ? `All of NYC: ${fmtC(CIK.med_inc, cval(CIK.med_inc, city))}` : '')
     ].join('');
     const inside = lvl === 'ed' ? '' : lvl === 'tract' ? '' : overlapChips(lvl, u);
     const memberChips = lvl === 'ed' && EDM[id] ? `<div class="sec"><h3>Part of</h3><div class="chips">${['cc','ad','sd','cd'].filter(k => EDM[id][k] != null).map(k => `<button type="button" class="chip" data-goto="${k}:${EDM[id][k]}">${LEVELS[k].short} ${EDM[id][k]}</button>`).join('')}<button type="button" class="chip" data-goto="boro:${esc(EDM[id].boro)}">${esc(EDM[id].boro)}</button></div></div>` : '';
-    return spotlight(lvl, id) + repsSection(lvl, id) + (lvl === 'ed' ? pollSection(id) : '') + `<div class="sec"><h3>At a glance</h3><div class="tiles">${tiles}</div></div>` + memberChips + inside;
+    return plainWords(lvl, id) + spotlight(lvl, id) + repsSection(lvl, id) + (lvl === 'ed' ? pollSection(id) : '') + `<div class="sec"><h3>At a glance</h3><div class="tiles">${tiles}</div></div>` + memberChips + inside;
   }
   if (tab === 'voters') {
     const o = st * 7, rows = PARTIES.map((p, i) => `<div class="stat"><span>${PNAME[p]}</span><b>${fmt(v[o + i])} <small>${pf(share(v, st, i))} · NYC ${pf(share(CITY, st, i))}</small></b></div>`).join('');
-    return `<div class="sec"><h3>${['All registered voters', 'Active voters', 'Inactive voters'][st]}${lvl === 'tract' ? ', estimated' : ''}</h3><div class="tile"><span class="v">${fmt(v[o + 6])}</span></div>${pbar(v, st)}</div>
+    return `<div class="sec"><h3>${['All registered voters', 'Active voters', 'Inactive voters'][st]}${lvl === 'tract' || lvl === 'cb' && BOARDS.split[id] ? ', estimated' : ''}</h3><div class="tile"><span class="v">${fmt(v[o + 6])}</span></div>${pbar(v, st)}</div>
       <div class="sec"><h3>By party</h3><div class="stats">${rows}</div></div>
       <div class="sec"><h3>More</h3><div class="stats"><div class="stat"><span>Democrats minus Republicans</span><b>${gap(metricValue(v, 'margin', st))} <small>NYC ${gap(metricValue(CITY, 'margin', st))}</small></b></div>
       <div class="stat"><span>Inactive voters</span><b>${pf(v[6] ? v[20] / v[6] * 100 : null)} <small>NYC ${pf(CITY[20] / CITY[6] * 100)}</small></b></div>
       ${lvl !== 'tract' ? `<div class="stat"><span>Election districts</span><b>${fmt(u.eds.length)}</b></div>` : ''}</div></div>
       <p class="caption">Switch between all, active and inactive voters in the card on the map.</p>`;
   }
-  if (tab === 'elections') return `<div class="sec"><h3>Recent races here</h3><div id="racesBox" class="grid1"><p class="caption">Loading elections</p></div></div>`;
+  if (tab === 'elections') return historySection(lvl, id) + planHTML(lvl, id) + `<div class="sec"><h3>Every race here</h3><div id="racesBox" class="grid1"><p class="caption">Loading elections</p></div></div>`;
   if (tab === 'people') {
     if (!ctx || !ctx.c || !(ctx.c[F.pop] > 0)) return '<p class="caption">No census residents counted here.</p>';
     const stat = k => { const i = CIK[k], r = ev(i, ctx), cr = city ? ev(i, city) : null; return `<div class="stat"><span>${esc(i.short || i.label)}</span><b>${fmtC(i, r.x)}${relDot(r.rel)} <small>${r.moe != null ? fmtMoe(i, r.moe) + ' · ' : ''}NYC ${cr ? fmtC(i, cr.x) : '–'}</small></b></div>`; };
@@ -1378,17 +1634,75 @@ async function tabHTML(lvl, id, tab) {
       html += `<div class="cmpbar"><span>${esc(k.label)}<small>${fmt(n)} in 12 months</small></span><span class="ratio" title="${ratio == null ? '' : ratio.toFixed(1) + ' times the city rate'}"><i style="width:${w}%;background:${ratio == null ? 'transparent' : ratio > 1.25 ? 'var(--hi)' : ratio < .8 ? 'var(--lo)' : 'var(--faint)'}"></i><em></em></span><b>${r == null ? '–' : r >= 100 ? fmt(r) : r.toFixed(1)}</b></div>`;
     }
     html += '</div></div>';
-    return `<p class="caption">Per 1,000 residents (housing items per 1,000 homes). The bar compares with the whole city: the line in the middle is the city rate, red is well above it, green well below.</p>${html}`;
+    const tr = ['cc','ad','sd','cd','cb','boro'].includes(lvl) ? '<div class="sec"><h3>311 requests over time</h3><div id="trendBox"><p class="caption">Loading</p></div></div>' : '';
+    return `${tr}<p class="caption">Per 1,000 residents (housing items per 1,000 homes). The bar compares with the whole city: the line in the middle is the city rate, red is well above it, green well below.</p>${html}`;
   }
   if (tab === 'money') return fundHTML(id);
   return '';
 }
+// ---------- 311 over time ----------
+// one small file per place, built each week inside today's lines (pipeline/trends_build.py)
+const TREND_CATS = [['', 'All requests'], ['noise', 'Noise'], ['heat', 'Heat and hot water'], ['parking', 'Parking'], ['trash', 'Trash and graffiti'], ['rodent', 'Rats and mice'], ['street', 'Streets and sidewalks'], ['homeless', 'Homeless help']];
+const TRENDS = new Map(), trendState = {k:'', t:null};
+const trendKey = (lvl, id) => lvl === 'boro' ? 'boro-' + Object.keys(CB_BORO).find(k => CB_BORO[k] === id) : `${lvl}-${id}`;
+const loadTrend = key => { if (!TRENDS.has(key)) TRENDS.set(key, fetch(`data/trends/${key}.json`).then(r => r.ok ? r.json() : null).catch(() => null)); return TRENDS.get(key); };
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const monthName = i => `${MON[i % 12]} ${2020 + Math.floor(i / 12)}`;
+const sum = a => a.reduce((x, y) => x + y, 0);
+const pctMove = (a, b) => b ? (a - b) / b * 100 : null;
+const moveWord = (a, b) => { const p = pctMove(a, b); return p == null ? '' : Math.abs(p) < .5 ? 'about the same as' : p >= 100 ? `${(a / b).toFixed(1)} times` : `${p > 0 ? 'up' : 'down'} ${Math.abs(p).toFixed(0)}% from`; };
+function trendChart(v) {
+  const W = 360, H = 132, L = 34, R = 6, T = 8, B = 18, n = v.length, top = niceTop(Math.max(...v, 1));
+  const x = i => L + i / (n - 1) * (W - L - R), y = q => T + (1 - q / top) * (H - T - B);
+  const yrs = []; for (let i = 0; i < n; i += 12) yrs.push(`<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${H - B}" y2="${H - B + 4}"/>${n - i > 5 ? `<text x="${x((i + Math.min(i + 11, n - 1)) / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle">${2020 + i / 12}</text>` : ''}`);
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Requests each month from ${monthName(0)} to ${monthName(n - 1)}. Lowest ${fmt(Math.min(...v))}, highest ${fmt(Math.max(...v))}.">
+    <g class="ax">${[0, .5, 1].map(f => `<line class="gr" x1="${L}" x2="${W - R}" y1="${y(top * f)}" y2="${y(top * f)}"/><text x="${L - 5}" y="${y(top * f) + 3.5}" text-anchor="end">${axisNum(top * f)}</text>`).join('')}${yrs.join('')}</g>
+    <polyline class="ln" points="${v.map((q, i) => `${x(i).toFixed(1)},${y(q).toFixed(1)}`).join(' ')}"/>
+    <g class="cur" hidden><line y1="${T}" y2="${H - B}"/><circle r="4"/></g><rect class="hit" x="${L}" y="0" width="${W - L - R}" height="${H}"/></svg>`;
+}
+const niceTop = m => { const p = 10 ** Math.floor(Math.log10(m)), f = m / p; return Math.max(2, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 6 ? 6 : f <= 8 ? 8 : 10) * p); };
+const axisNum = q => q >= 1e6 ? +(q / 1e6).toFixed(1) + 'M' : q >= 1e4 ? +(q / 1e3).toFixed(1) + 'k' : fmt(q);
+function trendHTML(D, key) {
+  const n = D.n.length, ty = trendState.t && D.types.find(x => x[0] === trendState.t && x[3]);
+  const v = ty ? ty[3] : trendState.k ? D.cat[trendState.k] : D.n, a = sum(v.slice(-12)), b = sum(v.slice(-24, -12));
+  const what = ty ? ty[0] : TREND_CATS.find(c => c[0] === trendState.k)[1];
+  const span = `${monthName(n - 12)} to ${monthName(n - 1)}`;
+  const mv = D.types.filter(x => x[3] && Math.min(x[1], x[2]) >= 50 && Math.abs(x[1] - x[2]) >= 20 && Math.abs(pctMove(x[1], x[2])) >= 5);
+  const list = (rows, h) => rows.length ? `<h4>${h}</h4>${rows.map(x => `<button type="button" class="mv ${ty && ty[0] === x[0] ? 'on' : ''}" data-ty="${esc(x[0])}"><span>${esc(x[0].charAt(0) + (x[0] === x[0].toUpperCase() ? x[0].slice(1).toLowerCase() : x[0].slice(1)))}</span><b>${fmt(x[2])} to ${fmt(x[1])}</b></button>`).join('')}` : '';
+  const up = mv.filter(x => x[1] > x[2]).sort((p, q) => (q[1] - q[2]) - (p[1] - p[2])).slice(0, 3), dn = mv.filter(x => x[1] < x[2]).sort((p, q) => (p[1] - p[2]) - (q[1] - q[2])).slice(0, 3);
+  const years = []; for (let i = 0; i + 12 <= n; i += 12) years.push([2020 + i / 12, sum(v.slice(i, i + 12))]);
+  return `<label class="field-row"><span class="sr">What to show</span><select id="trPick">${TREND_CATS.map(([k, l]) => `<option value="${k}" ${!ty && k === trendState.k ? 'selected' : ''}>${l}</option>`).join('')}${ty ? `<option selected value="~">${esc(what)}</option>` : ''}</select></label>
+    <p class="trsum"><b>${fmt(a)}</b> in the past 12 months, ${moveWord(a, b)} the ${b ? fmt(b) + ' the year before' : 'year before'}.</p>
+    <p class="trtip caption" aria-live="polite">${monthName(n - 1)}: <b>${fmt(v[n - 1])}</b></p>${trendChart(v)}
+    ${list(up, 'Rose the most')}${list(dn, 'Fell the most')}
+    <details><summary>Year by year</summary><div class="stats">${years.map(([y, q]) => `<div class="stat"><span>${y}</span><b>${fmt(q)}</b></div>`).join('')}<div class="stat"><span>${span}</span><b>${fmt(a)}</b></div></div></details>
+    <p class="caption">A request is a report, and one person can file many. Requests with no location are left out. <button type="button" class="link" id="trDl">Download the months</button></p>`;
+}
+async function wireTrend(root) {
+  const box = root.querySelector('#trendBox'); if (!box) return;
+  const f = state.focus, key = trendKey(f.lvl, f.id), tok = sheetToken, D = await loadTrend(key);
+  if (tok !== sheetToken || !box.isConnected) return;
+  if (!D) { box.closest('.sec').remove(); return; }
+  const draw = () => {
+    box.innerHTML = trendHTML(D, key);
+    const ty = trendState.t && D.types.find(x => x[0] === trendState.t && x[3]), v = ty ? ty[3] : trendState.k ? D.cat[trendState.k] : D.n;
+    box.querySelector('#trPick').addEventListener('change', e => { if (e.target.value === '~') return; trendState.k = e.target.value; trendState.t = null; draw(); box.querySelector('#trPick').focus(); });
+    box.querySelectorAll('[data-ty]').forEach(b => b.addEventListener('click', () => { const t = b.dataset.ty; trendState.t = trendState.t === t ? null : t; draw(); const again = [...box.querySelectorAll('[data-ty]')].find(q => q.dataset.ty === t); if (again) again.focus(); box.scrollIntoView({block:'nearest'}); }));
+    box.querySelector('#trDl').addEventListener('click', () => saveCsv(`open-nyc-311-${key}.csv`, [['month', 'all_requests', ...Object.keys(D.cat), ...D.types.filter(x => x[3]).map(x => x[0])], ...D.n.map((q, i) => [`${2020 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, q, ...Object.values(D.cat).map(c => c[i]), ...D.types.filter(x => x[3]).map(x => x[3][i])])]));
+    const svg = box.querySelector('.trend'), cur = svg.querySelector('.cur'), tip = box.querySelector('.trtip'), pts = svg.querySelector('.ln').points, last = v.length - 1;
+    const at = i => { const q = pts[i]; cur.removeAttribute('hidden'); cur.querySelector('line').setAttribute('x1', q.x); cur.querySelector('line').setAttribute('x2', q.x); cur.querySelector('circle').setAttribute('cx', q.x); cur.querySelector('circle').setAttribute('cy', q.y); tip.innerHTML = `${monthName(i)}: <b>${fmt(v[i])}</b>`; };
+    svg.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 360; at(Math.max(0, Math.min(last, Math.round((px - 34) / 320 * last)))); });
+    svg.addEventListener('pointerleave', () => { cur.setAttribute('hidden', ''); tip.innerHTML = `${monthName(last)}: <b>${fmt(v[last])}</b>`; });
+  };
+  draw();
+}
 function overlapChips(lvl, u) {
-  const groups = ['cc','ad','sd','cd'].filter(k => k !== lvl).map(k => {
+  const groups = ['cc','ad','sd','cd','cb'].filter(k => k !== lvl && (k !== 'cb' || BOARDS)).map(k => {
     const m = new Map(); let tot = 0;
-    for (const ed of u.eds) { const d = EDM[ed] && EDM[ed][k]; if (d == null) continue; const n = EDV[ed][6]; m.set(d, (m.get(d) || 0) + n); tot += n; }
+    if (k === 'cb') for (const ed of u.eds) for (const [d, w] of BOARDS.ed[ed] || []) { const n = EDV[ed][6] * w; m.set(d, (m.get(d) || 0) + n); tot += n; }
+    else for (const ed of u.w ? u.w.keys() : u.eds) { const d = EDM[ed] && EDM[ed][k]; if (d == null) continue; const n = EDV[ed][6] * (u.w ? u.w.get(ed) : 1); m.set(d, (m.get(d) || 0) + n); tot += n; }
     const list = [...m.entries()].sort((a, b) => b[1] - a[1]).filter(([, n]) => n / tot >= .01);
-    return list.length ? `<div><span class="label">${LEVELS[k].short}</span><div class="chips" style="margin-top:4px">${list.map(([d, n]) => `<button type="button" class="chip" data-goto="${k}:${d}">${d} <span style="color:var(--faint);font-weight:500">${Math.round(n / tot * 100)}%</span></button>`).join('')}</div></div>` : '';
+    return list.length ? `<div><span class="label">${LEVELS[k].short}</span><div class="chips" style="margin-top:4px">${list.map(([d, n]) => `<button type="button" class="chip" data-goto="${k}:${d}">${k === 'cb' ? cbName(d) : d} <span style="color:var(--faint);font-weight:500">${Math.round(n / tot * 100)}%</span></button>`).join('')}</div></div>` : '';
   }).filter(Boolean);
   return groups.length ? `<div class="sec"><h3>Overlaps with (share of voters)</h3><div class="grid1">${groups.join('')}</div></div>` : '';
 }
@@ -1430,6 +1744,9 @@ function wireSheet(root) {
   root.querySelectorAll('[data-polls]').forEach(b => b.addEventListener('click', async () => { if (!state.polls.has('eday')) { state.polls.add('eday'); await setPolls('eday', true); renderLineToggles(); writeHash(); } const l = layerById.get(state.focus.id); if (l) fitTo(l.getBounds(), 15, true); }));
   root.querySelectorAll('[data-fundlist]').forEach(b => b.addEventListener('click', () => openFundList(+b.dataset.fundlist)));
   root.querySelectorAll('[data-all]').forEach(b => b.addEventListener('click', () => openCompare([state.focus.id])));
+  root.querySelectorAll('.hist[data-race]').forEach(b => b.addEventListener('click', () => { const [e, c] = JSON.parse(b.dataset.race); state.res.round = '1'; pickRace(e, c, 'lead'); }));
+  const ce = root.querySelector('#cmpEl'); if (ce) ce.addEventListener('click', () => { state.res.round = '1'; const f = state.focus; pickRace('2026-general', 'governor-lieutenant-governor-nyc', 'change', 'Kathy C. Hochul / Adrienne E. Adams').then(() => { if (f && !state.focus) focusPlace(f.lvl, f.id, {keepTab:true}); if (NARROW()) $('#layerCard').scrollIntoView({block:'start'}); }); });
+  wireTrend(root); wirePlan(root);
   const box = root.querySelector('#racesBox');
   if (box) { const fc = state.focus, tok = sheetToken; racesHTML(fc.lvl, fc.id).then(h => { if (tok === sheetToken) { box.innerHTML = h; box.querySelectorAll('[data-race]').forEach(b => b.addEventListener('click', () => { const [e, c] = JSON.parse(b.dataset.race); state.res.round = '1'; pickRace(e, c, 'lead'); })); } }).catch(() => { box.innerHTML = '<p class="caption">Results didn’t load. Try again.</p>'; }); }
 }
@@ -1447,7 +1764,7 @@ function renderAddr() {
     el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span class="lab">${esc(a.label)}</span><button type="button" class="link" id="addrX">Clear</button></div>
       ${POLLS || !POLLS_ON ? pollSection(a.ed) : '<p class="caption">Loading your poll site</p>'}
       <div class="sec"><h3>Your representatives</h3><div class="grid1">${repList('ed', a.ed).map(repHTML).join('')}</div>${city ? `<p class="caption">${city}</p>` : ''}</div>
-      <div class="sec"><h3>Your districts</h3><div class="chips">${[['ed', a.ed], ['cc', m.cc], ['ad', m.ad], ['sd', m.sd], ['cd', m.cd], ['tract', a.tract], ['boro', m.boro], ['zip', a.zip]].filter(([, v]) => v != null).map(([k, v]) => `<button type="button" class="chip" data-goto="${k}:${esc(v)}" aria-current="${state.focus && state.focus.lvl === k}">${esc(k === 'boro' ? v : k === 'ed' ? `Election district ${v}` : k === 'tract' ? `Census tract ${tractCode(v)}` : unitName(k, v))}</button>`).join('')}</div></div>
+      <div class="sec"><h3>Your districts</h3><div class="chips">${[['ed', a.ed], ['cc', m.cc], ['ad', m.ad], ['sd', m.sd], ['cd', m.cd], ['cb', a.cb], ['tract', a.tract], ['boro', m.boro], ['zip', a.zip]].filter(([, v]) => v != null).map(([k, v]) => `<button type="button" class="chip" data-goto="${k}:${esc(v)}" aria-current="${state.focus && state.focus.lvl === k}">${esc(k === 'boro' ? v : k === 'ed' ? `Election district ${v}` : k === 'tract' ? `Census tract ${tractCode(v)}` : k === 'cb' ? unitLong(k, v) : unitName(k, v))}</button>`).join('')}</div></div>
       <p class="caption">${POLLS_ON ? 'Right on a district line? Confirm at' : 'Right on a district line, or looking for your poll site? Check'} <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>`;
     el.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { const [k, ...v] = b.dataset.goto.split(':'); focusPlace(k, isId(k, v.join(':')), {zoom:true, keepAddr:true}); }));
   }
@@ -1460,9 +1777,10 @@ const tidyAddr = t => String(t).replace(/, USA$/, '').replace(/^[^,]*/, a => a.r
 const noUnit = t => t.replace(/[,\s]+(?:apt|apartment|unit|suite|ste|floor|fl|rm|room)\b\.?\s*#?\s*[\w-]+|\s*#\s*[\w-]+/gi, '');
 async function gotoAddress(label, lat, lng, zip) {
   dropHood();
-  await Promise.all([loadEds(), POLLS_ON ? loadPolls() : null, loadTracts().catch(() => null), zip ? loadDon().catch(() => null) : null]);
+  await Promise.all([loadEds(), POLLS_ON ? loadPolls() : null, loadBoards().catch(() => null), loadSocial(), loadTracts().catch(() => null), zip ? loadDon().catch(() => null) : null]);
   const ed = findIn(FEAT.ed, lng, lat, f => f.properties.id), tract = FEAT.tract ? findIn(FEAT.tract, lng, lat, f => f.properties.GEOID) : null;
-  state.addr = {label, ll:[lat, lng], ed, tract, zip: zip ? zipArea(zip) : null};
+  const cb = FEAT.cb ? findIn(FEAT.cb, lng, lat, f => f.properties.cb) : null;
+  state.addr = {label, ll:[lat, lng], ed, tract, cb, zip: zip ? zipArea(zip) : null};
   $('#q').value = label;
   const lvl = state.level === 'zip' && !state.addr.zip ? 'cc' : state.level;
   const id = translateFocus({lvl:'ed', id:ed}, lvl);
@@ -1504,9 +1822,9 @@ function renderHood(el) {
   if (fc) el.innerHTML = head + '<button type="button" class="link" id="hoodBack" style="justify-self:start">See every district here</button>';
   else {
     const grouped = a.nta.length > 1 || norm(a.nta[0]) !== norm(h.name);
-    const row = (k, [d, s]) => { const r = REPS[k] && REPS[k][String(d)]; return `<button type="button" class="hoodrow" data-goto="${k}:${d}"><span><b>${esc(r && !r.vacant ? r.name : unitName(k, d))}</b><span class="sub">District ${d}</span></span><span class="n">${a[k].length === 1 ? 'All residents' : s < 1 ? 'Under 1%' : Math.round(s) + '% of residents'}</span></button>`; };
+    const row = (k, [d, s]) => { const r = REPS[k] && REPS[k][String(d)]; return `<button type="button" class="hoodrow" data-goto="${k}:${d}"><span><b>${esc(k === 'cb' ? `${CB_BORO[Math.floor(d / 100)]} Community Board ${d % 100}` : r && !r.vacant ? r.name : unitName(k, d))}</b><span class="sub">${k === 'cb' ? 'Community district' : 'District'} ${k === 'cb' ? d % 100 : d}</span></span><span class="n">${a[k].length === 1 ? 'All residents' : s < 1 ? 'Under 1%' : Math.round(s) + '% of residents'}</span></button>`; };
     el.innerHTML = head + `<p class="caption">${fmt(a.pop)} residents in the 2020 Census.${grouped ? ` City Planning maps it as ${esc(a.nta.join('; '))}.` : ''}</p>` +
-      [['cc','City Council'], ['ad','State Assembly'], ['sd','State Senate'], ['cd','Congress']].map(([k, t]) => `<div class="sec"><h3>${t}</h3><div class="hoodrows">${a[k].map(x => row(k, x)).join('')}</div></div>`).join('') +
+      [['cc','City Council'], ['ad','State Assembly'], ['sd','State Senate'], ['cd','Congress'], ['cb','Community board']].filter(([k]) => a[k]).map(([k, t]) => `<div class="sec"><h3>${t}</h3><div class="hoodrows">${a[k].map(x => row(k, x)).join('')}</div></div>`).join('') +
       '<p class="caption">Neighborhoods have no legal borders. For the exact answer for your home, search your address.</p>';
   }
   el.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { const [k, d] = b.dataset.goto.split(':'); focusPlace(k, +d, {keepHood:true, zoom:true}); }));
@@ -1659,8 +1977,17 @@ function memberWork(D, id) {
   return {led, signed, yes, no, none, pals:[...pals].sort((a, b) => b[1] - a[1]).slice(0, 3)};
 }
 const tally = (list, at) => { const m = new Map(); for (const b of list) m.set(b[at], (m.get(b[at]) || 0) + 1); return m; };
+// 51 members: 26 pass a bill, 34 override a veto. Count only people who hold a seat today.
+const PASS = 26, OVERRIDE = 34;
+const backers = (D, b) => [...new Set([b[2], ...b[3]].map(i => D.now[i]).filter(d => d != null))];
+const loadSteps = once(() => live('cc_steps.json')), loadHearings = once(() => live('hearings.json'));
+const clockDay = d => new Date(d + 'T12:00').toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'});
+const plainAgenda = t => (t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t).replace(/^Oversight - /, 'Oversight: ').replace(/ - /g, ', ').replace(/\.$/, '');
+const openMeetings = H => H.meetings.filter(m => m[0] >= TODAY);
+const mailBill = (d, b) => { const r = REPS.cc[String(d)]; return r.email ? `mailto:${esc(r.email)}?subject=${encodeURIComponent(`${b[0]}: ${b[1]}`)}&body=${encodeURIComponent(`Dear Council Member ${r.name},\n\nI am writing about ${b[0]}, ${b[1]}.\n\n\n\nName:\nAddress:`)}` : ''; };
 function billRow(D, b, by) {
-  return `<li><a href="${esc(billUrl(D, b))}" target="_blank" rel="noopener">${esc(b[1])}</a><div class="caption"><b class="st st-${b[4]}">${esc(lawStatus(D.k)[b[4]])}</b> · ${esc(b[0])}${by && b[2] >= 0 ? ` · ${esc(D.people[b[2]])}` : ''} · ${b[4] === 'l' ? 'Law' : 'Filed'} ${shortDay(b[4] === 'l' ? b[6] : b[5])}</div></li>`;
+  const go = D.k === 'cc' ? `<button type="button" class="billgo" data-lawdlg="cc:bill:${esc(b[0])}">${esc(b[1])}</button>` : `<a href="${esc(billUrl(D, b))}" target="_blank" rel="noopener">${esc(b[1])}</a>`, n = D.k === 'cc' && 'ch'.includes(b[4]) ? backers(D, b).length : 0;
+  return `<li>${go}<div class="caption"><b class="st st-${b[4]}">${esc(lawStatus(D.k)[b[4]])}</b> · ${esc(b[0])}${by && b[2] >= 0 ? ` · ${esc(D.people[b[2]])}` : ''} · ${b[4] === 'l' ? 'Law' : 'Filed'} ${shortDay(b[4] === 'l' ? b[6] : b[5])}${n ? ` · ${counted(n, 'sponsor')}` : ''}</div></li>`;
 }
 const lawSource = D => `<p class="caption">Source: ${D.k === 'cc' ? 'New York City Council, Legistar API' : 'New York State Senate, Open Legislation API'}. Updated ${shortDay(D.updated.slice(0, 10))}. Counting bills doesn’t tell you how good someone is at the job. Much of the work is in hearings, the budget and the district office.</p>`;
 async function workHTML(k, id) {
@@ -1685,30 +2012,32 @@ async function workHTML(k, id) {
 // the full view: topics and trends, every member, every bill
 const LD = {k:'cc', view:'topics', topic:'', who:'', status:'', q:'', sort:1, dir:-1, rows:[]};
 async function openLaws(spec) {
-  const [k, view, topic, who] = spec.split(':'); Object.assign(LD, {k:LAWMAKERS.includes(k) ? k : 'cc', view:['topics','members','bills','no'].includes(view) ? view : 'topics', topic:topic || '', who:who || '', status:'', q:'', sort:1, dir:-1});
+  const [k, view, topic, who] = spec.split(':'); Object.assign(LD, {k:LAWMAKERS.includes(k) ? k : 'cc', view:['topics','members','bills','no',...(k === 'cc' ? ['bill','hearings'] : [])].includes(view) ? view : 'topics', topic:topic || '', who:who || '', status:'', q:'', sort:1, dir:-1});
   if (!$('#lawsDlg').open) $('#lawsDlg').showModal();
   await drawLaws(); $('#lawsBody').scrollTop = 0;
 }
 async function drawLaws() {
   state.laws = [LD.k, LD.view, LD.topic, LD.who].join(':').replace(/:+$/, ''); writeHash();
-  const body = $('#lawsBody'), k = LD.k; $('#lawsNav').innerHTML = `<div class="topics" role="group" aria-label="Which body">${LAWMAKERS.map(x => `<button type="button" aria-pressed="${x === k}" data-lb="${x}">${HOUSE[x]}</button>`).join('')}</div><div class="chips">${[['topics','Topics'],['members','Members'],['bills','Find a bill']].map(([v, t]) => `<button type="button" class="chip" aria-pressed="${v === LD.view || v === 'bills' && LD.view === 'no'}" data-lv="${v}">${t}</button>`).join('')}</div>`;
-  $$('#lawsNav [data-lb]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {k:b.dataset.lb, topic:'', who:'', status:'', view:LD.view === 'no' ? 'bills' : LD.view, sort:1, dir:-1}); drawLaws(); }));
+  const body = $('#lawsBody'), k = LD.k; $('#lawsNav').innerHTML = `<div class="topics" role="group" aria-label="Which body">${LAWMAKERS.map(x => `<button type="button" aria-pressed="${x === k}" data-lb="${x}">${HOUSE[x]}</button>`).join('')}</div><div class="chips">${[['topics','Topics'],['members','Members'],['bills','Find a bill'], ...(k === 'cc' ? [['hearings','Hearings']] : [])].map(([v, t]) => `<button type="button" class="chip" aria-pressed="${v === LD.view || v === 'bills' && ['no','bill'].includes(LD.view)}" data-lv="${v}">${t}</button>`).join('')}</div>`;
+  $$('#lawsNav [data-lb]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {k:b.dataset.lb, topic:'', who:'', status:'', view:['no','bill','hearings'].includes(LD.view) ? 'bills' : LD.view, sort:1, dir:-1}); drawLaws(); }));
   $$('#lawsNav [data-lv]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {view:b.dataset.lv, topic:'', who:'', status:'', q:'', sort:1, dir:-1}); drawLaws(); }));
   let D; try { D = await loadLaws(k); if (k !== 'cc' && D.bills.length < 100 && D.sessions[1]) D = await loadLaws(k, D.sessions[1]); } catch (e) { body.innerHTML = '<p class="caption">Bills didn’t load. Try again in a minute.</p>'; $('#lawsNote').textContent = ''; return; }
   if (k !== LD.k) return;
   $('#lawsNote').textContent = `${k === 'cc' ? 'City Council' : 'NYC members of the ' + HOUSE[k]}, ${D.label}. Updated ${shortDay(D.updated.slice(0, 10))}.`;
-  ({topics:lawTopics, members:lawMembers, bills:lawBills, no:lawBills})[LD.view](D, body);
+  ({topics:lawTopics, members:lawMembers, bills:lawBills, no:lawBills, bill:lawBill, hearings:lawHearings})[LD.view](D, body);
 }
 function lawTopics(D, el) {
   const end = new Date(D.updated.slice(0, 10) + 'T12:00'), back = n => { const d = new Date(end); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }, a = back(90), b0 = back(180);
   const R = D.topics.map((t, i) => { const B = D.bills.filter(b => b[7] === i); return {t, i, n:B.length, law:B.filter(b => b[4] === 'l').length, now:B.filter(b => b[5] > a).length, was:B.filter(b => b[5] > b0 && b[5] <= a).length}; }).filter(r => r.t !== 'Not assigned').sort((x, y) => y.n - x.n);
   const moving = R.some(r => r.now) && b0 >= D.start, up = moving ? R.filter(r => r.now - r.was >= 3).sort((x, y) => (y.now - y.was) - (x.now - x.was)).slice(0, 3) : [];
-  const none = D.bills.filter(b => D.topics[b[7]] === 'Not assigned').length;
+  const none = D.bills.filter(b => D.topics[b[7]] === 'Not assigned').length, ready = D.k === 'cc' ? D.bills.filter(b => 'ch'.includes(b[4]) && backers(D, b).length >= PASS) : [];
   const S = tally(D.bills, 4), open = D.votes.filter(v => !v[3].length).length, max = R.length ? R[0].n : 1;
   LD.rows = [['topic','bills','became_law','filed_past_90_days','filed_90_days_before'], ...R.map(r => [r.t, r.n, r.law, r.now, r.was])];
   el.innerHTML = `<p class="lead">${fmt(D.bills.length)} bills so far. ${counted(S.get('l') || 0, 'bill')} became law${S.get('b') ? ` and ${fmt(S.get('b'))} ${D.k === 'cc' ? 'more passed and wait on the mayor' : 'more passed both houses'}` : ''}.${D.votes.length ? ` Nobody voted no on ${fmt(open)} of the ${fmt(D.votes.length)} bills that came to a full vote.` : ''}</p>
     ${up.length ? `<p class="lead"><b>Getting more attention:</b> ${up.map(r => `${esc(r.t)} (${fmt(r.now)} new bills in the past 90 days, ${fmt(r.was)} in the 90 before)`).join('; ')}.</p>` : ''}
+    ${ready.length ? `<p class="lead"><b>${counted(ready.length, 'bill')}</b> ${ready.length === 1 ? 'has' : 'have'} ${PASS} or more sponsors and no vote yet. <button type="button" class="link" id="seeReady">See them</button></p>` : ''}
     <div class="tablewrap"><table class="list laws"><thead><tr><th>Topic</th><th>Bills</th><th>Became law</th>${moving ? '<th>New, past 90 days</th><th>90 days before</th>' : ''}</tr></thead><tbody>${R.map(r => `<tr><td><button type="button" class="link" data-tp="${r.i}">${esc(r.t)}</button><i class="mini" style="width:${r.n / max * 100}%"></i></td><td>${fmt(r.n)}</td><td>${fmt(r.law)}</td>${moving ? `<td>${fmt(r.now)}</td><td>${fmt(r.was)}</td>` : ''}</tr>`).join('')}</tbody></table></div><p class="caption">A bill’s topic is the committee it was sent to.${none ? ` ${counted(none, 'bill')} never had a topic committee, so ${none === 1 ? 'it isn’t' : 'they aren’t'} in this table.` : ''}</p>`;
+  const sr = el.querySelector('#seeReady'); if (sr) sr.addEventListener('click', () => { Object.assign(LD, {view:'bills', topic:'', status:'ready'}); drawLaws(); });
   el.querySelectorAll('[data-tp]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {view:'bills', topic:b.dataset.tp}); drawLaws(); }));
 }
 function lawMembers(D, el) {
@@ -1725,16 +2054,16 @@ function lawBills(D, el) {
   const lab = lawStatus(D.k), no = LD.view === 'no', opt = (v, t, on) => `<option value="${esc(v)}"${String(v) === String(on) ? ' selected' : ''}>${esc(t)}</option>`, used = new Set(D.bills.map(b => b[4]));
   el.innerHTML = `<div class="lawfilters"><input type="search" class="field" id="lawQ" placeholder="Word in the title, bill number or sponsor" aria-label="Find a bill" value="${esc(LD.q)}">
     <select class="field" id="lawT" aria-label="Topic">${opt('', 'Every topic', LD.topic)}${D.topics.map((t, i) => [t, i]).sort((a, b) => a[0].localeCompare(b[0])).map(([t, i]) => opt(i, t, LD.topic)).join('')}</select>
-    <select class="field" id="lawS" aria-label="Status">${opt('', 'Any status', LD.status)}${LAW_ORDER.filter(s => used.has(s)).map(s => opt(s, lab[s], LD.status)).join('')}</select>
+    <select class="field" id="lawS" aria-label="Status">${opt('', 'Any status', LD.status)}${LAW_ORDER.filter(s => used.has(s)).map(s => opt(s, lab[s], LD.status)).join('')}${D.k === 'cc' ? opt('ready', `${PASS} or more sponsors, no vote yet`, LD.status) : ''}</select>
     <select class="field" id="lawW" aria-label="Member">${opt('', 'Every member', LD.who)}${[...D.who.keys()].sort((a, b) => a - b).map(d => opt(d, `${REPS[D.k][String(d)].name}, ${d}`, LD.who)).join('')}</select></div><div id="lawHits"></div>`;
   const text = (X, b) => norm(`${b[1]} ${b[0]} ${b[2] >= 0 ? X.people[b[2]] : ''}`);
   let turn = 0;
   const pool = no ? memberWork(D, LD.who).no.map(v => D.bills[v[0]]) : D.bills;
   const run = () => {
     const words = norm(LD.q).split(/\s+/).filter(Boolean), me = new Set(D.who.get(+LD.who) || []);
-    const R = pool.filter(b => (LD.topic === '' || b[7] === +LD.topic) && (!LD.status || b[4] === LD.status) && (!LD.who || no || me.has(b[2])) && words.every(w => text(D, b).includes(w))).sort((a, b) => b[5].localeCompare(a[5]) || b[0].localeCompare(a[0]));
+    const R = pool.filter(b => (LD.topic === '' || b[7] === +LD.topic) && (!LD.status || (LD.status === 'ready' ? 'ch'.includes(b[4]) && backers(D, b).length >= PASS : b[4] === LD.status)) && (!LD.who || no || me.has(b[2])) && words.every(w => text(D, b).includes(w))).sort((a, b) => (LD.status === 'ready' ? backers(D, b).length - backers(D, a).length : 0) || b[5].localeCompare(a[5]) || b[0].localeCompare(a[0]));
     LD.rows = [['bill','title','lead_sponsor','other_sponsors','status','filed','last_action','topic','link'], ...R.map(b => [b[0], b[1], b[2] >= 0 ? D.people[b[2]] : '', D.k === 'cc' ? b[3].length : '', lab[b[4]], b[5], b[6], D.topics[b[7]], billUrl(D, b)])];
-    $('#lawHits').innerHTML = `<p class="caption">${no ? `${esc(REPS.cc[LD.who].name)} voted no on ${counted(R.length, 'bill')}.` : R.length ? counted(R.length, 'bill') : `No ${HOUSE[D.k]} bills match.`}${R.length > 100 ? ' Showing the newest 100.' : ''}</p><ul class="bills">${R.slice(0, 100).map(b => billRow(D, b, true)).join('')}</ul><p class="caption" id="lawElse"></p>`;
+    $('#lawHits').innerHTML = `<p class="caption">${no ? `${esc(REPS.cc[LD.who].name)} voted no on ${counted(R.length, 'bill')}.` : R.length ? counted(R.length, 'bill') : `No ${HOUSE[D.k]} bills match.`}${R.length > 100 ? ' Showing the first 100.' : ''}</p><ul class="bills">${R.slice(0, 100).map(b => billRow(D, b, true)).join('')}</ul><p class="caption" id="lawElse"></p>`;
     // the same words in the other two houses, so a topic the Council doesn't handle still leads somewhere
     const t = ++turn; if (words.length && !no) Promise.all(LAWMAKERS.filter(k => k !== D.k).map(k => loadLaws(k).then(X => [k, X.bills.filter(b => words.every(w => text(X, b).includes(w))).length]).catch(() => null))).then(L => { const el = $('#lawElse'); if (t !== turn || !el) return; const hit = L.filter(x => x && x[1]); el.innerHTML = hit.length ? `The same words: ${hit.map(([k, c]) => `<button type="button" class="link" data-lx="${k}">${fmt(c)} in the ${HOUSE[k]}</button>`).join(', ')}` : ''; el.querySelectorAll('[data-lx]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {k:b.dataset.lx, topic:'', who:'', status:''}); drawLaws(); })); });
   };
@@ -1743,7 +2072,40 @@ function lawBills(D, el) {
   $('#lawW').addEventListener('change', e => { LD.who = e.target.value; if (no) { LD.view = 'bills'; drawLaws(); } else run(); });
   run();
 }
+async function lawBill(D, el) {
+  const b = D.bills.find(x => x[0] === LD.topic); if (!b) { el.innerHTML = '<p class="caption">That bill isn’t in this term’s records.</p>'; return; }
+  const [St, H] = await Promise.all([loadSteps().catch(() => null), loadHearings().catch(() => null)]); if (LD.view !== 'bill' || LD.topic !== b[0]) return;
+  const on = backers(D, b), lead = D.now[b[2]], seats = Object.entries(REPS.cc).filter(([, r]) => !r.vacant).map(([d]) => +d), off = seats.filter(d => !on.includes(d)), open = 'ch'.includes(b[4]);
+  const st = St && St.bills[b[0]] ? St.bills[b[0]].s : [], V = D.votes.filter(v => D.bills[v[0]] === b), next = H ? openMeetings(H).filter(m => m[6].some(x => x[0] === b[0])) : [];
+  const mine = state.addr && EDM[state.addr.ed] ? EDM[state.addr.ed].cc : state.focus && state.focus.lvl === 'cc' ? state.focus.id : null, r = mine != null ? REPS.cc[String(mine)] : null;
+  const who = d => REPS.cc[String(d)].name, need = PASS - on.length;
+  const said = d => { const v = V[V.length - 1]; if (!v) return ''; const has = g => g.some(i => D.now[i] === d); return has(v[2]) ? 'yes' : has(v[3]) ? 'no' : has(v[4]) ? 'absent or abstained' : ''; };
+  LD.rows = [['bill','member','district','signed_on','vote','email'], ...seats.map(d => [b[0], who(d), d, on.includes(d) ? 'yes' : 'no', said(d), REPS.cc[String(d)].email || ''])];
+  el.innerHTML = `<button type="button" class="link" id="billBack">All bills</button>
+    <h3 class="billname">${esc(b[1])}</h3><p class="caption"><b class="st st-${b[4]}">${esc(lawStatus('cc')[b[4]])}</b> · ${esc(b[0])} · ${esc(D.topics[b[7]])}${b[2] >= 0 ? ` · Led by ${esc(D.people[b[2]])}` : ''}</p>
+    ${V.map(v => `<p class="lead"><b>${v[2].length} to ${v[3].length}</b> in the full Council on ${shortDay(v[1])}.${v[3].length ? ` No: ${v[3].map(i => esc(D.people[i])).join(', ')}.` : ''}${v[4].length ? ` ${counted(v[4].length, 'member')} absent or abstained.` : ''}</p>`).join('')}
+    ${open ? `<div class="support" role="img" aria-label="${on.length} of 51 members have signed on. ${PASS} votes pass a bill."><i style="width:${on.length / 51 * 100}%"></i><em style="left:${PASS / 51 * 100}%"></em><em style="left:${OVERRIDE / 51 * 100}%"></em></div><div class="supkey"><span style="left:${PASS / 51 * 100}%">${PASS} to pass</span><span style="left:${OVERRIDE / 51 * 100}%">${OVERRIDE} beats a veto</span></div>
+    <p class="lead"><b>${on.length} of 51</b> members have signed on${need > 0 ? `, ${need} short of the votes to pass` : ', enough to pass if they all vote yes'}. Members can vote yes without signing on.</p>` : ''}
+    ${next.map(m => `<p class="note"><b>Next up:</b> ${esc(clockDay(m[0]))} at ${esc(m[1])}, ${esc(m[2])}, ${esc(plainAgenda(m[3]))}. <a href="https://council.nyc.gov/testify/" target="_blank" rel="noopener">Sign up to speak</a></p>`).join('')}
+    ${r && !r.vacant && open ? `<p class="lead">${esc(r.name)}, Council District ${mine}, ${on.includes(mine) ? 'has signed on.' : 'has not signed on.'}${r.email ? ` <a href="${mailBill(mine, b)}">Write to them</a>` : ''}</p>` : ''}
+    <div class="billacts"><button type="button" class="btn sm" id="billCopy">Copy link to this bill</button><a class="btn sm" href="${esc(billUrl(D, b))}" target="_blank" rel="noopener">Read the bill</a></div>
+    ${st.length ? `<h4>What has happened</h4><ol class="steps">${st.map(x => `<li><span>${shortDay(x[0])}</span>${esc(x[1])}</li>`).join('')}</ol>` : ''}
+    <h4>Signed on (${on.length})</h4><div class="chips">${on.map(d => `<button type="button" class="chip" data-work="cc:${d}">${esc(who(d))}${d === lead ? ', lead' : ''}</button>`).join('')}</div>
+    <details ${open ? '' : 'hidden'}><summary>Not signed on (${off.length})</summary><ul class="offlist">${off.map(d => `<li><button type="button" class="link" data-work="cc:${d}">${esc(who(d))}</button><span class="caption">District ${d}</span>${REPS.cc[String(d)].email ? `<a href="${mailBill(d, b)}">Write</a>` : ''}</li>`).join('')}</ul></details>`;
+  $('#billBack').addEventListener('click', () => { Object.assign(LD, {view:'bills', topic:''}); drawLaws(); });
+  $('#billCopy').addEventListener('click', async e => { const t = e.target; await copyLink(); t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy link to this bill'; }, 2000); });
+}
+async function lawHearings(D, el) {
+  el.innerHTML = '<p class="caption">Loading</p>';
+  const H = await loadHearings().catch(() => null); if (LD.view !== 'hearings') return;
+  if (!H) { el.innerHTML = '<p class="caption">The calendar didn’t load. Try again in a minute.</p>'; return; }
+  const L = openMeetings(H), days = [...new Set(L.map(m => m[0]))], short = f => { const b = D.bills.find(x => x[0] === f); return b ? `data-lawdlg="cc:bill:${esc(f)}"` : ''; };
+  LD.rows = [['date','time','meeting','place','item','title','link'], ...L.flatMap(m => (m[6].length ? m[6] : [['', '']]).map(x => [m[0], m[1], m[2], m[3], x[0], x[1], m[4]]))];
+  el.innerHTML = `<p class="lead">Anyone can speak at a committee hearing, in person or by video. <a href="https://council.nyc.gov/testify/" target="_blank" rel="noopener">Sign up to speak</a></p>${days.map(d => `<h4>${esc(clockDay(d))}</h4><ul class="bills">${L.filter(m => m[0] === d).map(m => `<li><a href="${esc(m[4])}" target="_blank" rel="noopener">${esc(m[2] === 'City Council' ? 'Full Council meeting' : m[2])}</a><div class="caption">${esc(m[1])} · ${esc(plainAgenda(m[3]))}${m[5] ? ` · ${esc(plainAgenda(m[5]))}` : ''}</div>${m[6].length ? `<ul class="agenda">${m[6].map(x => `<li>${short(x[0]) ? `<button type="button" class="link" ${short(x[0])}>${esc(x[1])}</button>` : esc(plainAgenda(x[1]))}</li>`).join('')}</ul>` : '<div class="caption">The agenda is on the official page when it’s ready</div>'}</li>`).join('')}</ul>`).join('') || '<p class="caption">Nothing on the calendar right now.</p>'}<p class="caption">From the Council’s calendar, updated ${shortDay(H.updated.slice(0, 10))}. Times and rooms can change, so check the official page before you go. Postponed meetings are left out.</p>`;
+}
 async function goWork(k, d) { if ($('#lawsDlg').open) $('#lawsDlg').close(); await focusPlace(k, d, {zoom:true, keepAddr:true, keepHood:true}); state.tab = 'work'; await renderSheet(); if (NARROW()) $('#sheetTabs').scrollIntoView({block:'start'}); }
+document.addEventListener('click', e => { const f = e.target.closest('[data-find]'); if (f) { if ($('#lawsDlg').open) $('#lawsDlg').close(); state.level = 'ed'; openFind(f.dataset.find); } });
+$('#findBtn').addEventListener('click', () => { if (state.find) { clearFocus(); return; } const f = state.focus; state.level = 'ed'; openFind(f && ['cc','ad','sd','cb','boro'].includes(f.lvl) ? `${f.lvl}:${f.id}` : ''); });
 document.addEventListener('click', e => { const w = e.target.closest('[data-work]'), l = e.target.closest('[data-lawdlg]'); if (w) { const [k, d] = w.dataset.work.split(':'); goWork(k, +d); } else if (l) openLaws(l.dataset.lawdlg); });
 $('#lawsDlg').addEventListener('close', () => { state.laws = null; writeHash(); });
 $('#lawsBtn').addEventListener('click', () => openLaws('cc:topics'));
@@ -1851,6 +2213,8 @@ function placeMatches(t) {
     const id = +(m[1] || m[2] || m[3]);
     if (AGG[lvl].has(id)) out.push({g:'Places', label:unitLong(lvl, id), sub:`${fmt(AGG[lvl].get(id).v[6])} voters`, tag:LEVELS[lvl].short, run:() => focusPlace(lvl, id, {zoom:true})});
   }
+  const bm = t.toLowerCase().match(/^(?:(manhattan|bronx|brooklyn|queens|staten island)\s+)?(?:community\s*(?:board|district)|cb)\s*#?\s*(\d{1,2})?(?:[\s,]+(manhattan|bronx|brooklyn|queens|staten island))?$/);
+  if (bm) { const bo = bm[1] || bm[3]; for (const [n, name] of Object.entries(CB_BORO)) { if (bo && name.toLowerCase() !== bo) continue; const max = {1:12, 2:12, 3:18, 4:14, 5:3}[n], ks = bm[2] ? [+bm[2]] : bo ? [1, 2, 3, 4, 5, 6] : []; for (const k of ks) if (k >= 1 && k <= max) { const id = +n * 100 + k; out.push({g:'Places', label:`${name} Community Board ${k}`, sub:'Community district', tag:'Board', run:() => focusPlace('cb', id, {zoom:true})}); } } }
   const zm = t.match(/^(?:zip\s*)?(1[01]\d{3})$/i);
   if (zm) out.push({g:'Places', label:`ZIP code ${zm[1]}`, sub:'Political donations by donor ZIP code', tag:'ZIP', run:async () => { await loadDon(); const a = zipArea(zm[1]); if (a) focusPlace('zip', a, {zoom:true}); else toast('That ZIP code isn’t in the city’s ZIP areas.'); }});
   if (/^36\d{9}$/.test(t)) out.push({g:'Places', label:`Census tract ${t}`, sub:'', tag:'Tract', run:async () => { await loadTracts(); if (AGG.tract.has(t)) focusPlace('tract', t, {zoom:true}); }});
@@ -1931,11 +2295,12 @@ $('#aboutBtn').addEventListener('click', async () => {
 });
 let toastTimer;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2800); }
-$('#shareBtn').addEventListener('click', async () => {
+async function copyLink() {
   writeHash();
   try { await navigator.clipboard.writeText(location.href); toast('Link copied. It opens this exact view.'); }
   catch (e) { toast('Copy the address bar to share this view.'); }
-});
+}
+$('#shareBtn').addEventListener('click', copyLink);
 const onTheme = () => { readTheme(); setTiles(); refreshMap(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onTheme);
 new MutationObserver(onTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
@@ -1969,13 +2334,14 @@ addEventListener('popstate', async () => {
   restoring = true;
   try {
     const had = state.focus;
-    Object.assign(state, {level:'cc', metric:'dem', status:0, cmode:'rate', focus:null, addr:null});
+    closeFind(); Object.assign(state, {level:'cc', metric:'dem', status:0, cmode:'rate', focus:null, addr:null});
     Object.assign(state.res, {c:null, v:'lead', a:null, b:null, round:'1'});
     for (const k of state.lines) setLine(k, false);
     state.lines = new Set(DEFAULT_LINES); state.cmp[new URLSearchParams(location.hash.slice(1)).get('view')] = [];
     readHash();
     await needLevel(state.level); await needMetric(state.metric);
     if (state.focus && state.focus.lvl !== state.level) state.focus = null;
+    if (state.find) { await findNeeds(); runFind(); showEdge(); }
     renderLineToggles(); for (const k of state.lines) setLine(k, true);
     refreshMap(); renderTray(); await renderSheet(); restyle(); renderLabels();
     const l = state.focus && layerById.get(state.focus.id);
@@ -1990,4 +2356,5 @@ if (!net.saveData && !/2g|3g/.test(net.effectiveType || '')) idle(async () => {
   for (const get of [loadCensus, loadDoors, loadEds, ...(POLLS_ON ? [loadPolls] : [])]) { try { await get(); } catch (e) { return; } }   // one at a time, so a tap never waits behind these
 });
 if (state.laws) openLaws(state.laws);
+if (state.find) { const f = state.focus, F = state.find; await openFind(F.within, F.rules); if (f && state.find) focusPlace(f.lvl, f.id, {zoom:true}); }
 })();

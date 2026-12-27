@@ -85,4 +85,5 @@ with zipfile.ZipFile(ZP) as a, zipfile.ZipFile(ZP + '.new', 'w', zipfile.ZIP_DEF
     for i in a.infolist(): b.writestr(i.filename, files.get(i.filename, None) or a.read(i.filename))
 os.replace(ZP + '.new', ZP)
 json.dump(roll, open(f'{ROOT}/site/data/enroll.json', 'w'), separators=(',', ':'))
+import subprocess; subprocess.run(['node', f'{ROOT}/pipeline/voters_build.js'], check=True)   # the smaller copy the page downloads
 print('updated to', roll['asof'], f'{sum(v[6] for v in roll["ed"].values()):,} voters,', len(T), 'tables')

@@ -20,4 +20,8 @@ if (eds.length !== Object.keys(small.members).length) bad++;
 const src = fs.readFileSync(path.join(__dirname, '../site/app.js'), 'utf8').match(/const noUnit = (.*);/)[1], noUnit = eval(src);
 for (const [q, want] of [['90-15 sutphin blvd apt 3b', '90-15 sutphin blvd'], ['250 broadway #1800', '250 broadway'], ['250 broadway, floor 18', '250 broadway'], ['20 roome st, unit 4', '20 roome st'], ['250 broadway fl 18, new york', '250 broadway, new york'],
   ['1 main st apt. 2', '1 main st'], ...['42 flatbush ave', '15 steuben st', '100 floral blvd', '1 e 161 st bronx', '55 fleet st', '9 unity ave', '10 stevens ave', '20 apthorp pl', '350 5 avenue'].map(x => [x, x])]) if (noUnit(q) !== want) { bad++; console.log('address', q, '->', noUnit(q)); }
+// the voter file the page downloads must add back up to the full one
+const V = J('voters.json'), R = J('enroll.json'), tot = a => a.reduce((x, y) => x + y, 0);
+if (V.asof !== R.asof || Object.keys(V.ed).length !== Object.keys(R.ed).length) bad++;
+for (const [k, v] of Object.entries(R.ed)) { n++; const a = V.ed[k] || [], c = a.slice(0, 6), i = a.slice(6), t = c.map((x, q) => x + i[q]); if (JSON.stringify([...t, tot(t), ...c, tot(c), ...i, tot(i)]) !== JSON.stringify(v)) { bad++; console.log('voters differ', k); } }
 console.log(`start file: ${n} shapes and memberships, ${pts} points, ${bad} differ`); process.exit(bad ? 1 : 0);

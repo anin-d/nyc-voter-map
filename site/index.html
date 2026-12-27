@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314625f'/%3E%3Cpath d='M8 23V9l8 9 8-9v14' stroke='white' stroke-width='3' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preload" href="vendor/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="data/districts.topo.json" as="fetch" crossorigin>
-<link rel="preload" href="data/enroll.json" as="fetch" crossorigin>
+<link rel="preload" href="data/voters.json" as="fetch" crossorigin>
 <link rel="preload" href="data/results/elections.json" as="fetch" crossorigin>
 <link rel="preload" href="data/reps.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet.css">
@@ -29,6 +29,7 @@
       <ul id="qList" class="suggest" role="listbox" hidden></ul>
     </div>
     <div class="top-actions">
+      <button class="btn ghost" id="findBtn" type="button">Find places</button>
       <button class="btn ghost" id="lawsBtn" type="button">Lawmakers</button>
       <button class="btn ghost" id="shareBtn" type="button">Copy link</button>
       <button class="btn ghost" id="aboutBtn" type="button"><span class="wide-only">About the data</span><span class="narrow-only">About</span></button>
@@ -122,7 +123,7 @@
   </div>
   <div class="dlg-body prose">
     <h3>What you’re looking at</h3>
-    <p>Every registered voter in New York City belongs to one election district, a small area of a few hundred to a couple thousand voters. Election districts fit exactly inside City Council, State Assembly, State Senate and Congressional districts, so this site adds them up into each kind of district. Search an address, click any place, compare places side by side, and download the numbers.</p>
+    <p>Every registered voter in New York City belongs to one election district, a small area of a few hundred to a couple thousand voters. Election districts fit exactly inside City Council, State Assembly, State Senate and Congressional districts, so this site adds them up into each kind of district. Search an address, click any place, compare places side by side, and download the numbers. Find places shows every place that fits rules you pick.</p>
 
     <h3>Sources</h3>
     <ul>
@@ -131,8 +132,8 @@
       <li><b>Residents:</b> U.S. Census Bureau, American Community Survey 2020 to 2024 5-year estimates by census tract, and the Bureau’s citizen voting-age population special tabulation (2020 to 2024) by block group.</li>
       <li><b>Homes:</b> NYC Department of City Planning, PLUTO 26v2 tax lots; NYC Open Data building footprints; NYCHA development boundaries and Development Data Book.</li>
       <li><b>Neighborhood conditions:</b> pulled from NYC Open Data’s API each week: 311 service requests, HPD housing code violations, marshals’ evictions and NYPD complaints. <span id="condWindows"></span></li>
-      <li><b>Representatives:</b> council.nyc.gov, nyassembly.gov, nysenate.gov and the Clerk of the U.S. House, checked against certified winners and OpenStates.</li>
-      <li><b>Bills and votes:</b> the New York City Council’s Legistar API and the New York State Senate’s Open Legislation API, which covers both houses. Updated every night.</li>
+      <li><b>Representatives:</b> council.nyc.gov, nyassembly.gov, nysenate.gov and the Clerk of the U.S. House, checked against certified winners and OpenStates. Social media links come from the official member pages, OpenStates and the congress-legislators project. Community board contacts come from the Mayor’s Community Affairs Unit list on NYC Open Data.</li>
+      <li><b>Bills and votes:</b> the New York City Council’s Legistar API and the New York State Senate’s Open Legislation API, which covers both houses. Updated every night, with the Council’s hearing calendar.</li>
       <li><b>Money:</b> NYC Council expense funding disclosure for fiscal year 2027; NYC Campaign Finance Board 2025 contributions; Federal Election Commission individual contributions for 2025 to 2026.</li>
       <li><b>Lines:</b> NYC Department of City Planning election district releases and district lines. <b>Address search:</b> NYC Planning Labs GeoSearch. <b>Basemap:</b> Esri.</li>
     </ul>
@@ -152,11 +153,18 @@
     <h3>Neighborhood conditions</h3>
     <p>Each source covers its latest 12 complete months, so the windows can differ by source. A record with a tax lot is placed in the election district that holds the lot. Other records use their map point; NYPD points sit on street centerlines and corners, and election district lines run down streets, so a point within 25 feet of a line is shared equally among the districts there. Evictions without a location are placed by address when the house number, street, borough and ZIP code all match. Rates use 2020 Census counts: residents for 311 and crime, homes for housing violations and evictions. Places with few residents, like Midtown, show very high rates per resident.</p>
 
+    <p>311 over time counts requests filed inside each district’s lines as they are today, from January 2020 through the last full month. The city’s own district tags on older records follow the lines of their day, so they aren’t used. About 2% of requests have no location and are left out.</p>
+
+    <h3>Community districts</h3>
+    <p>The city’s 59 community districts each have an advisory community board. Their lines don’t follow election districts, so 186 election districts are split between two of them by where residents lived in the 2020 Census, and voter and home counts are estimates where that happens. 311, housing, eviction and crime records are placed straight into the community district where they happened.</p>
+
     <h3>Representatives</h3>
     <p>Representatives come from each body’s official roster, last checked December 27, 2026, and are compared with the certified winners and with OpenStates. Six seats changed hands between general elections: Council District 3, Assembly Districts 36 and 74, and Senate Districts 12, 22 and 47. New terms start January 1, 2027 for the State Senate and Assembly and January 3 for Congress, and each profile switches to the certified winner on that day. For your poll site, check <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>
 
     <h3>Bills and votes</h3>
     <p>A member leads a bill when they are its first sponsor. City Council numbers cover local laws filed since January 1, 2026, not resolutions, and votes are the final ones by the full Council. State numbers cover bills in the current two-year session, and a state bill replaced by its twin in the other house takes the twin’s outcome. State votes aren’t shown. A bill’s topic is the committee it was sent to. The site counts absences and abstentions together and doesn’t show the reason.</p>
+
+    <p>A bill page counts the sponsors who hold a seat today. Twenty-six of the 51 votes pass a bill and 34 override a veto. Signing on is public support, and members can vote yes without it.</p>
 
     <h3>Neighborhoods</h3>
     <p>Neighborhood names and areas come from the Department of City Planning. Each area is made of whole census tracts, and the share of residents in each district is counted from 2020 Census blocks. A name City Planning groups with others shows the whole group. Neighborhoods have no legal borders.</p>

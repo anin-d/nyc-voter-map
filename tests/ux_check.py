@@ -48,7 +48,7 @@ with sync_playwright() as p:
         txt = pg.inner_text('body'); ok(w > 500 or 'Click' not in txt and 'left' not in pg.inner_text('.ways'), f'{name}: wording fits the device')
         ok(not errs, f'{name}: no script errors {errs[:2]}'); cx.close()
     b.close()
-start = ['index.html', 'styles.css', 'app.js', 'core.js', 'vendor/leaflet.css', 'vendor/leaflet.js', 'vendor/topojson-client.min.js', 'vendor/public-sans-latin-wght-normal.woff2'] + ['data/' + f for f in ('districts.topo.json', 'enroll.json', 'hoods.json', 'reach.json', 'indicators.json', 'reps.json', 'results/elections.json')]
+start = ['index.html', 'styles.css', 'app.js', 'core.js', 'vendor/leaflet.css', 'vendor/leaflet.js', 'vendor/topojson-client.min.js', 'vendor/public-sans-latin-wght-normal.woff2'] + ['data/' + f for f in ('districts.topo.json', 'voters.json', 'hoods.json', 'reach.json', 'indicators.json', 'reps.json', 'results/elections.json')]
 kb = sum(len(d) if f.endswith('woff2') else len(gzip.compress(d)) for f in start for d in [open(f'{SITE}/{f}', 'rb').read()]) / 1024
 ok(kb < 520, f'the page opens with {kb:.0f} KB (budget 520)')
 print(n, 'checks,', bad, 'failed'); sys.exit(bool(bad))

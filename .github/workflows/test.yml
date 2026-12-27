@@ -1,0 +1,49 @@
+# Every push: open the real pages in a browser and check them against the data files.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Tools
+        run: |
+          npm install --no-audit --no-fund
+          pip install playwright==1.*
+          python -m playwright install --with-deps chromium
+      - name: Last night's bills
+        run: |
+          mkdir -p site/live
+          git fetch --depth 1 origin live-data && git archive FETCH_HEAD | tar -x -C site/live
+          if [ ! -f site/live/laws/cc_steps.json ] && git fetch --depth 1 origin live-data-test; then git archive FETCH_HEAD | tar -x -C site/live; fi
+      - name: Numbers add up
+        run: node tests/start_file.test.js && node tests/lookup.test.js && python3 pipeline/audit_history.py
+      - name: Pages
+        run: |
+          (python3 tests/serve.py site 8000 >/dev/null 2>&1 &) ; sleep 2
+          fail=0
+          for t in "tests/tools_check.py http://127.0.0.1:8000/ shots" "tests/ux_check.py http://127.0.0.1:8000/" "tests/hood_check.py http://127.0.0.1:8000/" "tests/election_site_check.py"; do
+            echo "::group::$t"; mkdir -p shots; python3 $t || fail=1; echo "::endgroup::"
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pictures
+          path: shots
+          if-no-files-found: ignore

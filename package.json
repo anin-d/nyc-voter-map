@@ -11,6 +11,7 @@
   "devDependencies": {
     "mapshaper": "0.6.121",
     "topojson-client": "3.1.0",
+    "topojson-simplify": "3.0.3",
     "topojson-server": "3.0.1"
   },
   "license": "MIT"

@@ -176,12 +176,30 @@ def place(df, lots, eds, bounds):
     stats = dict(by_tax_lot=float(df.n[by_lot].sum()), by_location=float(a1.n.sum()), on_ed_line=float(a1[a1.w < 1].n.sum()), no_location=float(df.n[~by_lot & ~ok].sum()))
     return A, stats
 
+def place_boards(df, cbs, lines, lot_cb):
+    """the same records counted into community districts by their own location; a tax lot is only used when there is no location"""
+    ok = df.latitude.between(40.4, 41.0) & df.longitude.between(-74.3, -73.6)
+    p = gpd.GeoDataFrame(df.loc[ok, ['cat', 'n']].reset_index(drop=True), geometry=gpd.points_from_xy(df.longitude[ok], df.latitude[ok]), crs=4326).to_crs(2263); p['pid'] = p.index
+    near = gpd.sjoin(p[['pid', 'geometry']], lines, predicate='dwithin', distance=25)[['pid', 'cb']]
+    rest = p.loc[~p.pid.isin(near.pid), ['pid', 'geometry']]; inn = gpd.sjoin(rest, cbs, predicate='within', how='left')[['pid', 'cb']]; inn = inn[~inn.pid.duplicated()]
+    miss = inn.pid[inn.cb.isna()]
+    if len(miss):   # parks, airports and piers go to the nearest community district within half a mile
+        nn = gpd.sjoin_nearest(p.loc[miss, ['pid', 'geometry']], cbs, max_distance=2640)[['pid', 'cb']]; inn = pd.concat([inn[inn.cb.notna()], nn[~nn.pid.duplicated()]])
+    a = pd.concat([near, inn]).drop_duplicates(); a['w'] = 1 / a.groupby('pid').cb.transform('size'); a = a.merge(p[['pid', 'cat', 'n']], on='pid'); a['n'] = a.n * a.w
+    out = [a[['cb', 'cat', 'n']]]
+    if 'bbl' in df and (~ok).any():
+        b = pd.to_numeric(df.bbl[~ok].astype(str).str.replace(r'\.0$', '', regex=True), errors='coerce').map(lot_cb); out.append(pd.DataFrame({'cb': b, 'cat': df.cat[~ok], 'n': df.n[~ok]}).dropna(subset=['cb']))
+    return pd.concat(out, ignore_index=True)
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     cache = os.environ.get('CONDITIONS_CACHE', f'{ROOT}/raw/conditions_cache'); os.makedirs(cache, exist_ok=True)
     eds = gpd.read_file(f'/vsigzip/{REF}/eds.geojson.gz').to_crs(2263)[['id', 'geometry', 'cc', 'ad', 'sd', 'cd', 'boro']]
     bounds = eds[['id']].copy(); bounds['geometry'] = eds.boundary; bounds = gpd.GeoDataFrame(bounds, geometry='geometry', crs=2263)
     lots = pd.read_csv(f'{REF}/lot_ed.csv.gz').set_index('bbl').ed
+    cbs = gpd.read_file(f'/vsigzip/{REF}/community_districts.geojson.gz').to_crs(2263)[['cb', 'geometry']]
+    lines = gpd.GeoDataFrame({'cb': cbs.cb}, geometry=cbs.boundary, crs=2263)
+    main_cb = {int(e): s[0][0] for e, s in json.load(open(f'{SITE}/data/boards.json'))['ed'].items()}; lot_cb = lots.map(main_cb); boards = []
     prev = json.load(open(f'{SITE}/data/conditions.json')) if os.path.exists(f'{SITE}/data/conditions.json') else {}
     pieces, cover, windows = [], [], {}
     for fam, spec in FAMILIES.items():
@@ -221,16 +239,20 @@ def main():
         print(f"{fam:6s} {a} to {b}: {total:,} records, {windows[fam]['pct_placed']}% placed ({windows[fam]['pct_by_tax_lot']}% by tax lot, {windows[fam]['pct_on_ed_line']}% shared on an ED line)")
         A['key'] = fam + '_' + A.cat.astype(str).str.lower()
         pieces.append(A[['id', 'key', 'n']])
+        Q = place_boards(df, cbs, lines, lot_cb); Q['key'] = fam + '_' + Q.cat.astype(str).str.lower(); boards.append(Q[['cb', 'key', 'n']]); print(f'       community districts: {Q.n.sum() / total * 100:.2f}% placed')
     P = pd.concat(pieces)
-    E = P.pivot_table(index='id', columns='key', values='n', aggfunc='sum').fillna(0)
-    E['311_total'] = E[[c for c in E if c.startswith('311_')]].sum(axis=1)
-    E['hpd_total'] = E[[c for c in E if c.startswith('hpd_') and c != 'hpd_total']].sum(axis=1)
-    for c in ['nypd_violent', 'nypd_property', 'nypd_felony_other', 'nypd_misdemeanor', 'nypd_violation']:
-        if c not in E: E[c] = 0.0
-    E['nypd_felony'] = E[['nypd_violent', 'nypd_property', 'nypd_felony_other']].sum(axis=1)
-    E['nypd_total'] = E[['nypd_felony', 'nypd_misdemeanor', 'nypd_violation']].sum(axis=1)
-    for c in COLS:
-        if c not in E: E[c] = 0.0
+    def table(P, by):
+        E = P.pivot_table(index=by, columns='key', values='n', aggfunc='sum').fillna(0)
+        E['311_total'] = E[[c for c in E if c.startswith('311_')]].sum(axis=1)
+        E['hpd_total'] = E[[c for c in E if c.startswith('hpd_') and c != 'hpd_total']].sum(axis=1)
+        for c in ['nypd_violent', 'nypd_property', 'nypd_felony_other', 'nypd_misdemeanor', 'nypd_violation']:
+            if c not in E: E[c] = 0.0
+        E['nypd_felony'] = E[['nypd_violent', 'nypd_property', 'nypd_felony_other']].sum(axis=1)
+        E['nypd_total'] = E[['nypd_felony', 'nypd_misdemeanor', 'nypd_violation']].sum(axis=1)
+        for c in COLS:
+            if c not in E: E[c] = 0.0
+        return E
+    E, CB = table(P, 'id'), table(pd.concat(boards), 'cb')[COLS]; CB.index = CB.index.astype(int); CB = CB.sort_index(); assert len(CB) == 59
     E.index = E.index.astype(int)
     E = E.reindex(eds.id.astype(int)).fillna(0)[COLS]
     # every placed record lands in exactly one row: ED sums equal what was placed
@@ -245,7 +267,8 @@ def main():
     for lvl, nm in [('cc', 'council_district'), ('ad', 'assembly_district'), ('sd', 'senate_district'), ('cd', 'congressional_district'), ('boro', 'borough')]:
         E.join(mem).groupby(lvl)[COLS].sum().round(1).to_csv(f'{OUT}/conditions_{lvl}.csv', index_label=nm)
     json.dump({'updated': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'sources': windows, 'fields': COLS,
-               'ed': {str(k): [round(float(v), 2) for v in r] for k, r in E.iterrows()}},
+               'ed': {str(k): [round(float(v), 2) for v in r] for k, r in E.iterrows()},
+               'cb': {str(k): [round(float(v), 1) for v in r] for k, r in CB.iterrows()}},
               open(f'{SITE}/data/conditions.json', 'w'), separators=(',', ':'))
     print('wrote', f'{SITE}/data/conditions.json')
 
