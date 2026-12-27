@@ -26,6 +26,7 @@ jobs:
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
         run: python pipeline/conditions_build.py
       - name: 311 by month, for every district
+        continue-on-error: true   # last week's history stays up if the API is having a bad day
         env:
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
         run: python pipeline/trends_build.py

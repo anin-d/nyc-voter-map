@@ -20,11 +20,17 @@ Live site: https://opennyc.us
 
 **Homes.** Residential units by ED from PLUTO 26v2, with multi-building complexes split across buildings and NYCHA developments pooled by development.
 
-**Conditions.** 311 requests by category, HPD violations, marshals' evictions and NYPD complaints for July 2025 to June 2026, placed by tax lot or location.
+**Conditions.** 311 requests by category, HPD violations, marshals' evictions and NYPD complaints for each source's latest 12 full months, placed by tax lot or location.
+
+**311 over time.** Requests by month and type since January 2020, counted inside today's lines for every Council, Assembly, Senate, Congressional and community district.
+
+**Bills and hearings.** Council bills with sponsors, history and votes, the Council's calendar, and state bills led by New York City members.
+
+**Tools.** Find places (up to four rules, mapped and listed), change between two elections, and a campaign plan for any district.
 
 **Money.** NYC Council discretionary funding for fiscal year 2027 by sponsoring district; CFB (2025 city races) and FEC (2025–2026) donations by donor ZIP code.
 
-**Levels.** Election district, City Council, State Assembly, State Senate, Congress, census tract, borough and ZIP code. Every level can be mapped, compared and exported.
+**Levels.** Election district, community district, City Council, State Assembly, State Senate, Congress, census tract, borough and ZIP code. Every level can be mapped, compared and exported.
 
 ## How the numbers fit together
 
@@ -103,6 +109,21 @@ must add up to the API's own count, and a run that finds under 60% of the last r
 `.github/workflows/conditions.yml` runs it every Monday on the default branch and commits `site/data/conditions.json`
 when it changes. Add a `SOCRATA_APP_TOKEN` repository secret to raise the API's rate limit (optional). The lookup files
 in `pipeline/ref/` only need rebuilding (`pipeline/conditions_ref.py`) when the ED lines or PLUTO change.
+
+It also runs `pipeline/trends_build.py`, which counts 311 requests by month inside each district's outline. The city's own
+council district tags on records from before 2023 follow the old lines, so they are not used. `pipeline/audit_trends.py` checks the result.
+
+### Community districts, voting history, social links, photos
+
+- `pipeline/boards_build.py`: community district shapes and shares (run after `neighborhoods_build.py`); `audit_boards.py` checks it
+- `pipeline/history_build.js`: how each district voted at the top of the ballot; `audit_history.py` checks it
+- `pipeline/social_build.py`: official social media links. A photo saved as `site/photos/cc-28.jpg` shows on that member's card after this runs
+- `pipeline/voters_build.js`: the smaller copy of the voter roll that the page downloads
+
+### Tests
+
+`.github/workflows/test.yml` opens the real pages in a browser on every push and compares them with the data files.
+`tests/tools_check.py` covers the newer tools, with every expected number worked out separately in Python.
 
 ## Run the site locally
 

@@ -1363,7 +1363,7 @@ async function renderSheet() {
   const tok = ++sheetToken;
   renderAddr();
   const fc = state.focus;
-  document.body.classList.toggle('has-place', !!(fc || state.addr || state.hood));
+  document.body.classList.toggle('has-place', !!(fc || state.addr || state.hood || state.find));
   if (!fc || fc.lvl !== state.level || !AGG[fc.lvl] || !AGG[fc.lvl].has(fc.id)) {
     if (fc && fc.lvl === state.level && AGG[fc.lvl] && AGG[fc.lvl].size && !AGG[fc.lvl].has(fc.id)) state.focus = null;
     $('#sheetTabs').hidden = true; $('#sheetHead').innerHTML = ''; if (state.find && FMATCH) { $('#sheetBody').innerHTML = findHTML(); wireFind(); return; }
@@ -1432,7 +1432,7 @@ function welcomeHTML() {
       <button type="button" class="way" data-try="search"><span class="ic">1</span><span><b>Search your address or neighborhood</b>${POLLS_ON ? 'See your poll site, your representatives and your districts.' : 'See who represents you and every district you live in.'}</span></button>
       <div class="way"><span class="ic">2</span><div><b>${TOUCH ? 'Tap' : 'Click'} any place on the map</b>Its profile opens ${NARROW() ? 'below the map' : 'here'}. Press “+ Compare” to line places up side by side.</div></div>
       <div class="way"><span class="ic">3</span><div><b>Pick a topic</b>${NARROW() ? 'The buttons are right below the map.' : 'The buttons are in the card on the left.'} The map recolors to match.</div></div>
-      <button type="button" class="way" data-find=""><span class="ic">4</span><span><b>Find places that fit what you need</b>Like blocks with the lowest turnout, or renters with heat problems.</span></button>
+      <button type="button" class="way" data-find=""><span class="ic">4</span><span><b>Find places that fit what you need</b>Like areas where few people voted, or renters with heat problems.</span></button>
     </div>
     <div class="sec"><h3>Try</h3><div class="chips">
       <button type="button" class="chip" data-try="cc:28">Council District 28</button>
@@ -1635,7 +1635,7 @@ async function tabHTML(lvl, id, tab) {
     }
     html += '</div></div>';
     const tr = ['cc','ad','sd','cd','cb','boro'].includes(lvl) ? '<div class="sec"><h3>311 requests over time</h3><div id="trendBox"><p class="caption">Loading</p></div></div>' : '';
-    return `${tr}<p class="caption">Per 1,000 residents (housing items per 1,000 homes). The bar compares with the whole city: the line in the middle is the city rate, red is well above it, green well below.</p>${html}`;
+    return `${tr}<p class="caption">${tr ? 'The counts below place each record by its building when the city gives one, so they can differ from the chart by a percent or two. ' : ''}Per 1,000 residents (housing items per 1,000 homes). The bar compares with the whole city: the line in the middle is the city rate, red is well above it, green well below.</p>${html}`;
   }
   if (tab === 'money') return fundHTML(id);
   return '';
@@ -2086,7 +2086,7 @@ async function lawBill(D, el) {
     ${V.map(v => `<p class="lead"><b>${v[2].length} to ${v[3].length}</b> in the full Council on ${shortDay(v[1])}.${v[3].length ? ` No: ${v[3].map(i => esc(D.people[i])).join(', ')}.` : ''}${v[4].length ? ` ${counted(v[4].length, 'member')} absent or abstained.` : ''}</p>`).join('')}
     ${open ? `<div class="support" role="img" aria-label="${on.length} of 51 members have signed on. ${PASS} votes pass a bill."><i style="width:${on.length / 51 * 100}%"></i><em style="left:${PASS / 51 * 100}%"></em><em style="left:${OVERRIDE / 51 * 100}%"></em></div><div class="supkey"><span style="left:${PASS / 51 * 100}%">${PASS} to pass</span><span style="left:${OVERRIDE / 51 * 100}%">${OVERRIDE} beats a veto</span></div>
     <p class="lead"><b>${on.length} of 51</b> members have signed on${need > 0 ? `, ${need} short of the votes to pass` : ', enough to pass if they all vote yes'}. Members can vote yes without signing on.</p>` : ''}
-    ${next.map(m => `<p class="note"><b>Next up:</b> ${esc(clockDay(m[0]))} at ${esc(m[1])}, ${esc(m[2])}, ${esc(plainAgenda(m[3]))}. <a href="https://council.nyc.gov/testify/" target="_blank" rel="noopener">Sign up to speak</a></p>`).join('')}
+    ${next.map(m => `<p class="note"><b>Next up:</b> ${esc(clockDay(m[0]))} at ${esc(m[1])}, ${esc(m[2])}, ${esc(plainAgenda(m[3]))}. <a href="https://council.nyc.gov/testify/" target="_blank" rel="noopener">How to speak</a></p>`).join('')}
     ${r && !r.vacant && open ? `<p class="lead">${esc(r.name)}, Council District ${mine}, ${on.includes(mine) ? 'has signed on.' : 'has not signed on.'}${r.email ? ` <a href="${mailBill(mine, b)}">Write to them</a>` : ''}</p>` : ''}
     <div class="billacts"><button type="button" class="btn sm" id="billCopy">Copy link to this bill</button><a class="btn sm" href="${esc(billUrl(D, b))}" target="_blank" rel="noopener">Read the bill</a></div>
     ${st.length ? `<h4>What has happened</h4><ol class="steps">${st.map(x => `<li><span>${shortDay(x[0])}</span>${esc(x[1])}</li>`).join('')}</ol>` : ''}
@@ -2101,7 +2101,7 @@ async function lawHearings(D, el) {
   if (!H) { el.innerHTML = '<p class="caption">The calendar didn’t load. Try again in a minute.</p>'; return; }
   const L = openMeetings(H), days = [...new Set(L.map(m => m[0]))], short = f => { const b = D.bills.find(x => x[0] === f); return b ? `data-lawdlg="cc:bill:${esc(f)}"` : ''; };
   LD.rows = [['date','time','meeting','place','item','title','link'], ...L.flatMap(m => (m[6].length ? m[6] : [['', '']]).map(x => [m[0], m[1], m[2], m[3], x[0], x[1], m[4]]))];
-  el.innerHTML = `<p class="lead">Anyone can speak at a committee hearing, in person or by video. <a href="https://council.nyc.gov/testify/" target="_blank" rel="noopener">Sign up to speak</a></p>${days.map(d => `<h4>${esc(clockDay(d))}</h4><ul class="bills">${L.filter(m => m[0] === d).map(m => `<li><a href="${esc(m[4])}" target="_blank" rel="noopener">${esc(m[2] === 'City Council' ? 'Full Council meeting' : m[2])}</a><div class="caption">${esc(m[1])} · ${esc(plainAgenda(m[3]))}${m[5] ? ` · ${esc(plainAgenda(m[5]))}` : ''}</div>${m[6].length ? `<ul class="agenda">${m[6].map(x => `<li>${short(x[0]) ? `<button type="button" class="link" ${short(x[0])}>${esc(x[1])}</button>` : esc(plainAgenda(x[1]))}</li>`).join('')}</ul>` : '<div class="caption">The agenda is on the official page when it’s ready</div>'}</li>`).join('')}</ul>`).join('') || '<p class="caption">Nothing on the calendar right now.</p>'}<p class="caption">From the Council’s calendar, updated ${shortDay(H.updated.slice(0, 10))}. Times and rooms can change, so check the official page before you go. Postponed meetings are left out.</p>`;
+  el.innerHTML = `<p class="lead">Anyone can speak at a committee hearing. Show up in person, or <a href="https://council.nyc.gov/testify/" target="_blank" rel="noopener">sign up to speak by Zoom</a>. You can also send written testimony until 72 hours after it ends. Land use hearings have their own sign-up.</p>${days.map(d => `<h4>${esc(clockDay(d))}</h4><ul class="bills">${L.filter(m => m[0] === d).map(m => `<li><a href="${esc(m[4])}" target="_blank" rel="noopener">${esc(m[2] === 'City Council' ? 'Full Council meeting' : m[2])}</a><div class="caption">${esc(m[1])} · ${esc(plainAgenda(m[3]))}${m[5] ? ` · ${esc(plainAgenda(m[5]))}` : ''}</div>${m[6].length ? `<ul class="agenda">${m[6].map(x => `<li>${short(x[0]) ? `<button type="button" class="link" ${short(x[0])}>${esc(x[1])}</button>` : esc(plainAgenda(x[1]))}</li>`).join('')}</ul>` : '<div class="caption">The agenda is on the official page when it’s ready</div>'}</li>`).join('')}</ul>`).join('') || '<p class="caption">Nothing on the calendar right now.</p>'}<p class="caption">From the Council’s calendar, updated ${shortDay(H.updated.slice(0, 10))}. Times and rooms can change, so check the official page before you go. Postponed meetings are left out.</p>`;
 }
 async function goWork(k, d) { if ($('#lawsDlg').open) $('#lawsDlg').close(); await focusPlace(k, d, {zoom:true, keepAddr:true, keepHood:true}); state.tab = 'work'; await renderSheet(); if (NARROW()) $('#sheetTabs').scrollIntoView({block:'start'}); }
 document.addEventListener('click', e => { const f = e.target.closest('[data-find]'); if (f) { if ($('#lawsDlg').open) $('#lawsDlg').close(); state.level = 'ed'; openFind(f.dataset.find); } });

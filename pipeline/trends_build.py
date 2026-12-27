@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from shapely.geometry import shape, box, MultiPolygon
 from shapely import wkt, set_precision
 
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); OUT = f'{ROOT}/site/data/trends'
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); SITE = f'{ROOT}/site/data/trends'; OUT = SITE + '.new'
 URL = 'https://data.cityofnewyork.us/resource/erm2-nwe9.json?'
 TOKEN = os.environ.get('SOCRATA_APP_TOKEN', '')
 KEEP = 12          # complaint types that carry their own monthly line
@@ -115,6 +115,10 @@ def main():
             print(l, n, f'{n / tot["nyc"] * 100:.2f}% of the city total')
             if n < tot['nyc'] * .93 or n > tot['nyc'] * 1.001: raise SystemExit(f'{l} adds up to {n}, city {tot["nyc"]}')
     json.dump({'through': f'{last:%Y-%m}', 'newest': str(newest)}, open(f'{OUT}/about.json', 'w'))
+    # nothing on the site changes until every place is counted and the totals hold
+    os.makedirs(SITE, exist_ok=True)
+    for f in os.listdir(OUT): os.replace(f'{OUT}/{f}', f'{SITE}/{f}')
+    os.rmdir(OUT)
 
 
 if __name__ == '__main__':
