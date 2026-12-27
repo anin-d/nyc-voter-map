@@ -26,6 +26,23 @@ jobs:
         run: |
           mkdir -p live
           if git fetch --depth 1 origin live-data; then git archive FETCH_HEAD | tar -x -C live; fi
+      - name: Are the keys where the job can see them (yes or no only)
+        run: |
+          echo "secret LEGISTAR_TOKEN: ${{ secrets.LEGISTAR_TOKEN != '' }}"
+          echo "variable LEGISTAR_TOKEN: ${{ vars.LEGISTAR_TOKEN != '' }}"
+          echo "secret OPENLEG_KEY: ${{ secrets.OPENLEG_KEY != '' }}"
+          echo "variable OPENLEG_KEY: ${{ vars.OPENLEG_KEY != '' }}"
+          echo "secret LEGISTAR: ${{ secrets.LEGISTAR != '' }}"
+          echo "secret OPENLEG: ${{ secrets.OPENLEG != '' }}"
+          echo "secret LEGISTAR_KEY: ${{ secrets.LEGISTAR_KEY != '' }}"
+          echo "secret OPENLEG_TOKEN: ${{ secrets.OPENLEG_TOKEN != '' }}"
+          echo "secret LEGISTAR_API_KEY: ${{ secrets.LEGISTAR_API_KEY != '' }}"
+          echo "secret OPENLEG_API_KEY: ${{ secrets.OPENLEG_API_KEY != '' }}"
+          echo "secret NYC_LEGISTAR_TOKEN: ${{ secrets.NYC_LEGISTAR_TOKEN != '' }}"
+          echo "secret CITY_COUNCIL_API: ${{ secrets.CITY_COUNCIL_API != '' }}"
+          echo "secret STATE_API: ${{ secrets.STATE_API != '' }}"
+          echo "secret COUNCIL_KEY: ${{ secrets.COUNCIL_KEY != '' }}"
+          echo "secret STATE_KEY: ${{ secrets.STATE_KEY != '' }}"
       - name: Ask the two APIs what changed
         env:
           LEGISTAR_TOKEN: ${{ secrets.LEGISTAR_TOKEN }}
