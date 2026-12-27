@@ -50,7 +50,7 @@ json.dump({k: [round(p.y, 5), round(p.x, 5)] for k, p in zip(t.GEOID, pts)}, ope
 e = pd.read_csv('out/election_districts_enrollment.csv')
 P = ['dem', 'rep', 'con', 'wor', 'oth', 'blank', 'total']
 cols = [f'{p}_{s}' for s in ['total', 'active', 'inactive'] for p in P]
-json.dump({'asof': '2026-02-20', 'parties': P, 'statuses': ['total', 'active', 'inactive'],
+json.dump({'asof': '2026-11-01', 'parties': P, 'statuses': ['total', 'active', 'inactive'],
            'ed': {str(r.elect_dist): [int(r[c]) for c in cols] for _, r in e.iterrows()}}, open('site/data/enroll.json', 'w'), separators=(',', ':'))
 json.dump(json.load(open('site/data/enroll.json')), open('data/enroll.json', 'w'), separators=(',', ':'))
 

@@ -14,7 +14,7 @@ ed['has_boundary'] = ed.council_district.notna().astype(int)
 ed['assembly_district'] = ed.assembly_district.fillna(ed.ad_code)
 for c in ['council_district','assembly_district','senate_district','congressional_district']: ed[c]=ed[c].astype('Int64')
 ed = ed.drop(columns='ad_code')
-ed.insert(0,'as_of','2026-02-20')
+ed.insert(0,'as_of','2026-11-01')
 os.makedirs('out', exist_ok=True)
 ed.to_csv('out/election_districts_enrollment.csv', index=False)
 # zero-voter boundary EDs for completeness
@@ -34,7 +34,7 @@ aggs = {'council':agg('council_district','City Council'),'assembly':agg('assembl
         'senate':agg('senate_district','State Senate'),'congressional':agg('congressional_district','Congress'),'borough':agg('borough','Borough')}
 for k,g in aggs.items(): g.to_csv(f'out/enrollment_by_{k}.csv', index=False)
 
-db = 'out/nyc_voter_enrollment_feb2026.sqlite'
+db = 'out/nyc_voter_enrollment_nov2026.sqlite'
 if os.path.exists(db): os.remove(db)
 con = sqlite3.connect(db)
 ed.to_sql('election_districts', con, index=False)
@@ -50,10 +50,10 @@ CREATE INDEX ix_cd ON election_districts(congressional_district);
 CREATE TABLE metadata(key TEXT, value TEXT);
 INSERT INTO metadata VALUES
  ('enrollment_source','NYS Board of Elections, Voter Enrollment by Election District, Party Affiliation and Status'),
- ('enrollment_as_of','2026-02-20'),
+ ('enrollment_as_of','2026-11-01'),
  ('boundary_source','Election district polygons: NYC Open Data Election_Districts export (2026-10-21). Council, Assembly, Senate, Congress: NYC Department of City Planning (2020 Census redistricting), pulled 2026-10-22.'),
  ('crosswalk_method','Area overlay of ED polygons on each district layer; every mapped ED falls at least 95% inside a single district of each type'),
- ('unmapped','ED 40047 (Queens, 1 voter) has no boundary in the current DCP layer; counted in borough and assembly totals only'),
+ ('unmapped','Election districts with voters but no boundary: none'),
  ('party_codes','DEM Democratic, REP Republican, CON Conservative, WOR Working Families, OTH all other parties, BLANK not enrolled in any party');
 ''')
 con.commit()

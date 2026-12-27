@@ -21,7 +21,7 @@ ELECTIONS = [
     ('2026-primary', '20260623Primary Election', '2026 Primary Election', '2026-06-23', '26b'),
     ('2026-general', '20261103General Election', '2026 General Election', '2026-11-03', '26c'),
 ]
-CURRENT_VINTAGE = '26b'              # the Feb 2026 enrollment and the site's ED map use these lines
+CURRENT_VINTAGE = '26b'              # the voter roll and the site's ED map use these lines
 SAME_LINES = {'26b', '26c'}          # 26c has the same 4,214 EDs as 26b; check_same_lines() asserts it
 COUNTERS = ['Public Counter', 'Manually Counted Emergency', 'Absentee / Military', 'Affidavit', 'Federal']
 SKIP_OFFICES = re.compile(r'County Committee|Delegate to', re.I)

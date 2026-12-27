@@ -68,7 +68,7 @@ def main():
         dict(k='cvap', src='cvap', cat='people', label='Eligible voters (citizens 18+)', type='num', num='cvap', col='eligible_voters_cvap',
              desc='Citizens 18 and over. Census Bureau estimate, 2020 to 2024.'),
         dict(k='reg', src='cvap', cat='people', label='Active voters per 100 eligible', type='reg', col='active_voters_per_100_eligible',
-             desc='Active registered voters (February 2026) for every 100 citizens 18 and over (Census, 2020 to 2024). Low numbers point to people who can vote but aren’t registered.'),
+             desc='Active registered voters (November 2026) for every 100 citizens 18 and over (Census, 2020 to 2024). Low numbers point to people who can vote but aren’t registered.'),
         dict(k='cvap_hisp', src='cvap', cat='race', label='Eligible voters who are Hispanic or Latino', short='Hispanic', num='cvap_hisp', den='cvap', unit='of eligible voters', col='eligible_hispanic_pct', evrace='#d9822b'),
         dict(k='cvap_nhb', src='cvap', cat='race', label='Eligible voters who are Black', short='Black', num='cvap_nhb', den='cvap', unit='of eligible voters', col='eligible_black_non_hispanic_pct', evrace='#7b5ea7'),
         dict(k='cvap_nha', src='cvap', cat='race', label='Eligible voters who are Asian', short='Asian', num='cvap_nha', den='cvap', unit='of eligible voters', col='eligible_asian_non_hispanic_pct', evrace='#2a9d8f'),

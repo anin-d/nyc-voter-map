@@ -5,7 +5,7 @@ import pandas as pd
 
 ROOT = os.environ.get('CITYOPEN_ROOT', os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); OUT = f'{ROOT}/out'; D = f'{ROOT}/data/census'
 subprocess.run(['python3', '-I', f'{ROOT}/pipeline/build_db.py', os.environ.get('ENROLLMENT_DIR', f'{ROOT}/raw/enrollment')], check=True, cwd=ROOT, capture_output=True)
-db = f'{OUT}/nyc_voter_enrollment_feb2026.sqlite'
+db = f'{OUT}/nyc_voter_enrollment_nov2026.sqlite'
 con = sqlite3.connect(db)
 
 reach = json.load(open(f'{ROOT}/data/district_reach.json'))
@@ -81,7 +81,7 @@ con.commit(); con.execute('VACUUM'); con.close()
 
 readme = open(f'{ROOT}/pipeline/README_data.txt').read()
 open(f'{OUT}/README.txt', 'w').write(readme)
-z = f'{OUT}/nyc_city_open_data_feb2026.zip'
+z = f'{OUT}/nyc_city_open_data_nov2026.zip'
 if os.path.exists(z): os.remove(z)
 with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
     for f in sorted(os.listdir(OUT)):

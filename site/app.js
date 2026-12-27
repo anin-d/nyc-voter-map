@@ -34,7 +34,7 @@ const LEVELS = {
 const LEVEL_ORDER = ['cc','ad','sd','cd','ed','tract','boro','zip'];
 const ALL_LEVELS = ['cc','ad','sd','cd','ed','tract','boro'];
 const FAMS = [
-  {k:'voters', label:'Voters', sub:'Party enrollment, February 2026'},
+  {k:'voters', label:'Voters', sub:'Party enrollment, November 2026'},
   {k:'elections', label:'Elections', sub:'Results, 2024 to 2026'},
   {k:'residents', label:'People', sub:'Census: who lives here'},
   {k:'field', label:'Homes', sub:'Doors, buildings, public housing'},
@@ -153,7 +153,6 @@ const labels = topo.labels, EDM = {};
 for (const [id, [cc, ad, sd, cd, boro]] of Object.entries(topo.members)) EDM[id] = {cc, ad, sd, cd, boro};
 // election district outlines: 4,214 shapes, only needed for that view and for address lookup
 const loadEds = once(() => Promise.all([load('nyc.topo.json'), load('labels.json')]).then(([t, l]) => { FEAT.ed = topojson.feature(t, t.objects.ed).features; labels.ed = l.ed; return true; }));
-if (!EDM[40047] && EDV['40047']) EDM[40047] = {cc:null, ad:40, sd:null, cd:null, boro:'Queens'};
 const ZERO = new Array(21).fill(0);
 const ED_WITH_VOTERS = Object.keys(EDV).length;
 const AGG = {};
@@ -324,7 +323,9 @@ const shortName = n => {
 };
 async function loadElection(eid) {
   if (RES[eid]) return RES[eid];
-  const E = await load(`results/${eid}.json`);
+  // turnout for the elections nearest the February roll is measured on that roll, not on today's
+  const [E, near] = await Promise.all([load(`results/${eid}.json`), ['2026-primary','2025-general'].includes(eid) ? load('roll_2026-02-20.json') : null]);
+  E.near = near;
   E.byId = new Map(E.contests.map(c => [c.id, c]));
   const g = new Map();
   for (const c of E.contests) if (['cc','ad','sd','cd','boro'].includes(c.scope[0])) { const key = [c.party, c.office, c.scope[0]].join('|'); if (!g.has(key)) g.set(key, []); g.get(key).push(c); }
@@ -450,13 +451,18 @@ function single(E, c, lvl, id) {
 const PIDX = {Democratic:0, Republican:1, Conservative:2, 'Working Families':3};
 function turnoutOK(c, lvl, E = curE()) {
   if (!E || !c) return false;
-  if (!E.roll && E.id !== '2026-primary' && E.id !== '2025-general') return false;
+  if (!E.roll && !E.near) return false;
   if (E.id === '2025-general' && lvl === 'ed') return false;
   if (useFinal(c)) return false;
   return c.group || c.scope[0] === 'city' || lvl === 'ed' || lvl === c.scope[0];
 }
 // registered voters on the roll closest to the election, when the results file carries one
-function rollOf(E, lvl) {
+function rollOf(E, lvl, pi) {
+  if (E.near) {
+    const col = pi === 6 ? 4 : pi, key = lvl + col; E._near = E._near || {};
+    if (!E._near[key]) { const m = E._near[key] = new Map(); for (const [ed, v] of Object.entries(E.near.ed)) { const u = EDM[ed] || {ad:Math.floor(ed / 1000), boro:'Queens'}, k = lvl === 'ed' ? +ed : u[lvl]; if (k != null) m.set(k, (m.get(k) || 0) + v[col]); } }   // one February voter sat in an unmapped Queens district
+    return E._near[key];
+  }
   if (!E.roll) return null;
   E._roll = E._roll || {};
   if (!E._roll[lvl]) { const m = E._roll[lvl] = new Map(); for (const [ed, n] of Object.entries(E.roll.ed)) { const k = lvl === 'ed' ? +ed : E.eds[ed][LIDX[lvl]]; m.set(k, (m.get(k) || 0) + n); } }
@@ -466,7 +472,7 @@ function turnoutOf(c, lvl, id, r, E = curE()) {
   if (!r || !turnoutOK(c, lvl, E)) return null;
   const pi = c.party ? PIDX[c.party] : 6;
   if (pi == null) return null;
-  const roll = rollOf(E, lvl);
+  const roll = rollOf(E, lvl, pi);
   let den = 0;
   if (lvl === 'ed') {
     const host = r.host || id;
@@ -646,7 +652,7 @@ function metricDesc(m = state.metric) {
 }
 function metricSrc(m = state.metric) {
   const f = famOf(m);
-  if (f === 'voters') return 'NYS Board of Elections, registered voters as of February 20, 2026.';
+  if (f === 'voters') return `NYS Board of Elections, registered voters as of ${longDate(enroll.asof)}.`;
   if (f === 'elections') return 'Certified results, NYC Board of Elections. Ranked-choice rounds counted from the Board’s cast vote records and checked against its certified reports.';
   if (f === 'residents') return CIK[m.slice(2)].src === 'cvap' ? 'U.S. Census Bureau, citizen voting-age population tabulation 2020 to 2024, split by 2020 Census blocks.' : 'U.S. Census Bureau, American Community Survey 2020 to 2024, split by 2020 Census blocks.';
   if (f === 'field') return 'NYC Planning PLUTO 26v2. Complexes split across their buildings; hotels, nursing homes, shelters and dorms left out.';
@@ -988,7 +994,7 @@ const raceShort = c => { const t = c.title.replace('President/Vice President', '
 function electionControls() {
   const E = curE(); if (!E) return '<p class="caption">Loading results</p>';
   const c = curC(), opts = candOptions(c), vs = viewsFor(c);
-  const turnoutAny = c && (E.roll || E.id === '2026-primary' || E.id === '2025-general') && !useFinal(c);
+  const turnoutAny = c && (E.roll || E.near) && !useFinal(c);
   let h = `<div class="seg" role="radiogroup" aria-label="What to show">${vs.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === state.res.v}" ${k === 'turnout' && !turnoutAny ? 'disabled title="Turnout needs a voter roll from the same time; shown for both 2026 elections and the November 2025 general."' : ''}>${l}</button>`).join('')}</div>`;
   if (c && c.rcv) h += `<div class="seg" role="radiogroup" aria-label="Ranked-choice round"><button type="button" role="radio" data-r="1" aria-checked="${state.res.round !== 'final'}">First choices</button><button type="button" role="radio" data-r="final" aria-checked="${state.res.round === 'final'}">Final round</button></div>`;
   const sel = (id, val, lab) => `<label class="field-row"><span class="label">${lab}</span><select id="${id}">${opts.map(v => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
@@ -1608,7 +1614,7 @@ async function saveCsv(name, rows) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast(`Downloaded ${name}`);
 }
-const STAMP = 'feb2026_acs2024';
+const STAMP = 'nov2026_acs2024';
 const ZIP_H = ['zip_area','zip_codes','residents_est','city_2025_total','city_2025_contributions','city_2025_donors','city_2025_small_gifts','federal_2025_26_total','federal_contributions','federal_donors','federal_to_democrats','federal_to_republicans'];
 const zipRow = id => { const a = DON.areas[id] || {}, c = a.cfb || {}, f = a.fec || {}; return [id, DON.labels[id], DON.pop[id], c.total || 0, c.n || 0, c.donors || 0, c.small || 0, f.total || 0, f.n || 0, f.donors || 0, (f.by_party || {}).Democratic || 0, (f.by_party || {}).Republican || 0]; };
 async function prepExport(lvl) { await Promise.all([loadCensus(), loadDoors(), loadPolls(), loadConds().catch(() => null), lvl === 'cc' ? loadFund().catch(() => null) : null, lvl === 'zip' ? loadDon() : null]); }

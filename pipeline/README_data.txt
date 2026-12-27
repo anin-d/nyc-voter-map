@@ -4,13 +4,13 @@ Open NYC data: voters, election results, residents, homes, neighborhood conditio
 Every table here is also in the SQLite database (same names), whose metadata table describes each one.
 
 SOURCES
-  Voters      NYS Board of Elections, Voter Enrollment by Election District, Party Affiliation and Status, as of Feb 20, 2026.
+  Voters      NYS Board of Elections, Voter Enrollment by Election District, Party Affiliation and Status, as of Nov 1, 2026.
   Residents   U.S. Census Bureau, American Community Survey 2020-2024 5-year estimates, census tracts (2020 lines).
   Lines       Election districts: NYC Open Data export of Oct 21, 2026. Council, Assembly, Senate, Congress: NYC Department of City Planning.
   Splitting   2020 Census blocks (population and housing units).
 
 VOTER FILES
-  election_districts_enrollment.csv   One row per ED (4,026). Party counts for total / active / inactive, and the district of each type it sits in.
+  election_districts_enrollment.csv   One row per ED (4,028). Party counts for total / active / inactive, and the district of each type it sits in.
   ed_district_crosswalk.csv           All 4,214 mapped EDs and their districts. has_registered_voters = 0 for the 188 EDs with no voters.
   enrollment_by_<level>.csv           Council (51), Assembly (65), Senate (28, NYC part), Congress (13, NYC part), Borough (5).
   district_nyc_share.csv              Share of each Senate and Congressional district's 2020 residents living in NYC.
@@ -34,7 +34,7 @@ CENSUS FILES
                   medium = 15% to 30%, or a unit that gets more than half its residents from split tracts
                   low    = over 30%, an estimate of zero, or more than 130 active voters per 100 eligible
   share_of_residents_from_split_tracts   How much of a unit's population comes from tracts it only partly contains.
-  active_voters_per_100_cvap   Active registrants (Feb 2026) per 100 citizens 18+ (ACS). Can exceed 100.
+  active_voters_per_100_cvap   Active registrants (Nov 2026) per 100 citizens 18+ (ACS). Can exceed 100.
 
 HOW TRACTS ARE SPLIT
   Each 2020 block goes to the ED that contains its center. A unit's share of a tract is the share of the tract's 2020 population

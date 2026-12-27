@@ -16,7 +16,7 @@ h('1. Voter enrollment')
 ed = pd.read_csv(f'{ROOT}/out/election_districts_enrollment.csv').set_index('elect_dist')
 # 1a: re-read the five uploaded workbooks with a second, independent reader (pandas, header-driven)
 rows = []
-for f in sorted(glob.glob(f'{UP}/*ed_feb26*.xlsx')):
+for f in sorted(glob.glob(f'{UP}/*ed_nov26*.xlsx')):
     df = pd.read_excel(f, header=4)
     df = df[df['ELECTION DIST'].notna() & df['STATUS'].notna()]
     df['elect_dist'] = df['ELECTION DIST'].astype(str).str.extract(r'(\d{5})$')[0].astype(int)
@@ -228,7 +228,7 @@ import subprocess
 res = subprocess.run(['node', f'{ROOT}/tests/consistency.test.js'], capture_output=True, text=True)
 ok(res.returncode == 0, 'Every census value and margin, recomputed in the browser code (core.js) for all 7 levels, matches the Python build', res.stdout.strip().splitlines()[0])
 import sqlite3
-con = sqlite3.connect(f'{ROOT}/out/nyc_voter_enrollment_feb2026.sqlite')
+con = sqlite3.connect(f'{ROOT}/out/nyc_voter_enrollment_nov2026.sqlite')
 same = True
 for t, f in [('census_by_council', 'census_cc'), ('census_by_tract', 'census_tract'), ('election_districts', None)]:
     a = pd.read_sql(f'select * from {t}', con)

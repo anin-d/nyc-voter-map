@@ -26,6 +26,7 @@ python3 pipeline/conditions_build.py              # 311, HPD, evictions, NYPD by
 python3 pipeline/funding_build.py                 # Council discretionary funding FY2027 -> site/data/funding.json
 python3 pipeline/donations_build.py               # CFB and FEC donations by donor ZIP -> site/data/donations.json
 python3 pipeline/package.py                       # SQLite + CSV bundle -> out/, site/downloads/
+python3 pipeline/audit_roll.py                    # voter counts vs the State Board's own Assembly, Senate and Congressional tables
 python3 pipeline/audit.py                         # independent checks -> audit/report.md
 cp audit/report.md out/audit_report.md && python3 pipeline/package.py
 node tests/consistency.test.js && node tests/lookup.test.js

@@ -6,7 +6,7 @@ Live site: https://opennyc.us
 
 ## What's in it
 
-**Voters.** NYS Board of Elections enrollment by election district (ED), party and status, as of February 20, 2026: 5,359,346 registrants in 4,026 EDs.
+**Voters.** NYS Board of Elections enrollment by election district (ED), party and status, as of November 1, 2026: 5,425,383 registrants in 4,028 EDs.
 
 **Residents.** U.S. Census Bureau American Community Survey 2020–2024 5-year estimates for NYC's 2,327 census tracts: about 65 measures covering eligible voters (CVAP), age, race and ethnicity, 23 origin groups, home languages and limited English, income, poverty, work, housing costs, education and veterans. Every number carries a 90% margin of error and a reliability rating.
 
@@ -65,7 +65,7 @@ audit/       latest audit report and detail tables
 
 Source files are not in git. Put them under `raw/`:
 
-- `raw/enrollment/*ed_feb26*.xlsx`: BOE enrollment by ED, one workbook per county
+- `raw/enrollment/*ed_nov26*.xlsx`: BOE enrollment by ED, one workbook per county
 - `raw/ED_user.geojson`: NYC Open Data Election Districts
 - `raw/tracts2020.geojson`: DCP 2020 census tracts
 - `raw/acs/`: ACS 2024 5-year table-based summary file extracts (NYC tracts, plus `ref/` county, city and district rows)
@@ -78,6 +78,13 @@ Source files are not in git. Put them under `raw/`:
 - `raw/discretionary/`, `raw/cfb/`, `raw/fec/`, `raw/zip/`: Council funding disclosure, CFB and FEC contributions, MODZCTA areas
 
 Then `npm install` and `bash pipeline/run_all.sh`. Python needs pandas, geopandas, pyogrio, shapely and openpyxl.
+
+### A new voter roll
+
+`pipeline/roll_update.py` swaps a new State Board roll into the site and the downloads without rebuilding anything else. Run it
+with `--check` first: it rebuilds the published tables from the roll already on the site and must report 0 differences. Then run
+`pipeline/audit_roll.py`, which compares the result with the State Board's separate legislative district tables. Keep the old
+roll as `site/data/roll_<date>.json` when an election on the site was measured against it.
 
 ### Neighborhood conditions update themselves
 

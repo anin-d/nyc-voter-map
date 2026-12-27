@@ -18,7 +18,7 @@
    "label": "Active voters per 100 eligible",
    "type": "reg",
    "col": "active_voters_per_100_eligible",
-   "desc": "Active registered voters (February 2026) for every 100 citizens 18 and over (Census, 2020 to 2024). Low numbers point to people who can vote but aren’t registered."
+   "desc": "Active registered voters (November 2026) for every 100 citizens 18 and over (Census, 2020 to 2024). Low numbers point to people who can vote but aren’t registered."
   },
   {
    "k": "pop",
