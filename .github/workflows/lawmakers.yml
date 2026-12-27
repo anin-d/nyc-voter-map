@@ -17,7 +17,10 @@ jobs:
   refresh:
     runs-on: ubuntu-24.04
     environment: LEGISTAR_TOKEN   # the GitHub environment that holds both keys
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      # a test run on a side branch writes to its own branch, so it can never change what the site shows
+      OUT: ${{ github.ref == 'refs/heads/main' && 'live-data' || 'live-data-test' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -26,7 +29,7 @@ jobs:
       - name: Get last night's files
         run: |
           mkdir -p live
-          if git fetch --depth 1 origin live-data; then git archive FETCH_HEAD | tar -x -C live; fi
+          if git fetch --depth 1 origin "$OUT" || git fetch --depth 1 origin live-data; then git archive FETCH_HEAD | tar -x -C live; fi
       - name: Are the keys where the job can see them (yes or no only)
         run: |
           echo "secret LEGISTAR_TOKEN: ${{ secrets.LEGISTAR_TOKEN != '' }}"
@@ -43,6 +46,6 @@ jobs:
         run: |
           cd live
           [ -f laws/index.json ] || exit 0
-          git init -q -b live-data && git add laws
+          git init -q -b "$OUT" && git add laws
           git -c user.name="laws-bot" -c user.email="laws-bot@users.noreply.github.com" commit -qm "Bills and votes $(date -u +%Y-%m-%d)"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" live-data
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$OUT"

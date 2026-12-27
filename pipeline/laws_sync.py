@@ -3,6 +3,7 @@
 City Council: Legistar Web API (webapi.legistar.com/v1/nyc). Key: LEGISTAR_TOKEN, from council.nyc.gov/legislation/api
 State Senate and Assembly: Open Legislation (legislation.nysenate.gov/api/3). Key: OPENLEG_KEY, from legislation.nysenate.gov
 Out: <folder>/cc.json, ad_<session>.json, sd_<session>.json, index.json, and cc_cache.json (what the Council API already told us).
+     cc_steps.json (what happened to each Council bill, by date) and hearings.json (Council meetings on the calendar).
 
 Rules that came from reading how the APIs behave:
 - The Council's firewall turns away machines that ask too much too fast. So: one question at a time with a pause, stop at the first
@@ -56,6 +57,51 @@ def save(folder, name, d, old_floor=True):
 # ---------- City Council ----------
 CC_STATUS = {'Enacted': 'l', "Enacted (Mayor's Desk for Signature)": 'b', 'Vetoed': 'v', 'Withdrawn': 'x', 'Filed': 'x', 'Filed (End of Session)': 'x', 'Committee': 'c', 'Introduced': 'c',
              'Reported from Committee': 'h', 'Laid Over in Committee': 'h', 'General Orders Calendar': 'h', 'Approved': 'b', 'Adopted': 'b', 'Disapproved': 'x', 'Received, Ordered, Printed and Filed': 'x'}
+# what a line in a bill's official history means in plain words. {b} is the committee. None: a line that repeats another one
+STEP = {'Introduced by Council': 'Introduced', 'Referred to Comm by Council': 'Sent to committee', 'Re-referred to Committee by Council': 'Sent to another committee', 'Hearing Held by Committee': 'Hearing, {b}',
+        'Hearing on P-C Item by Comm': 'Hearing, {b}', 'Laid Over by Committee': None, 'P-C Item Laid Over by Comm': None, 'Laid Over by Subcommittee': None, 'Amendment Proposed by Comm': None, 'Amended by Committee': 'Changed by the {b}',
+        'Approved by Committee': 'Approved by the {b}', 'P-C Item Approved by Comm': 'Approved by the {b}', 'Approved by Subcommittee': 'Approved by the {b}', 'Approved by Council': 'Passed by the full Council', 'Sent to Mayor by Council': 'Sent to the mayor',
+        'City Charter Rule Adopted': 'Became law without the mayor’s signature', 'Returned Unsigned by Mayor': None, 'Hearing Held by Mayor': 'Mayor held a hearing', 'Signed Into Law by Mayor': 'Signed by the mayor', 'Recved from Mayor by Council': None,
+        'Vetoed by Mayor': 'Vetoed by the mayor', 'Bill Signing Scheduled by Mayor': None, 'Hearing Scheduled by Mayor Cancelled': None, 'Withdrawn': 'Withdrawn', 'Filed by Administration': 'Closed without passing', 'Filed by Council': 'Closed without passing', 'Filed (End of Session)': 'Closed at the end of the term'}
+HEARD = {'Hearing Held by Committee', 'Hearing on P-C Item by Comm', 'Laid Over by Committee', 'P-C Item Laid Over by Comm', 'Laid Over by Subcommittee', 'Hearing Held by Subcommittee'}
+def steps_of(H, new):
+    out, seen = [], set()
+    for h in sorted(H, key=lambda h: (day(h['MatterHistoryActionDate']), h['MatterHistoryId'])):
+        a = tidy(h['MatterHistoryActionName'] or ''); b = tidy(h['MatterHistoryActionBodyName'] or '')
+        if not a: continue
+        if a not in STEP: new.add(a)
+        t = STEP.get(a, a); k = (day(h['MatterHistoryActionDate']), t and t.format(b=b))
+        if t and k not in seen: seen.add(k); out.append(list(k))
+    # several things can happen on one day; the record lists them in the order they were typed in, so put them in the order they happen
+    rank = lambda t: next((i for i, w in enumerate(('Introduced', 'Sent to committee', 'Sent to another', 'Hearing', 'Changed', 'Approved', 'Passed', 'Sent to the mayor')) if t.startswith(w)), 9)
+    return sorted(out, key=lambda x: (x[0], rank(x[1])))
+def steps(folder, now, ask, M):
+    """Second pass, after the bills are safely saved: each bill's history, then the meeting calendar."""
+    p = f'{folder}/cc_steps.json'; old = json.load(open(p)) if os.path.exists(p) else {}; S = old.get('bills', {}); at = old.get('at', {}); new = set(); n = 0
+    def write(): json.dump({'updated': now.isoformat(timespec='minutes'), 'bills': S, 'at': at}, open(p + '.new', 'w'), separators=(',', ':'), ensure_ascii=False); os.replace(p + '.new', p)
+    try:
+        for m in M:
+            i = m['MatterFile']; stamp = m['MatterLastModifiedUtc']
+            if at.get(i) == stamp and i in S: continue
+            H = ask(f"/matters/{m['MatterId']}/histories"); n += 1
+            S[i] = {'s': steps_of(H, new), 'heard': any(h['MatterHistoryActionName'] in HEARD for h in H)}; at[i] = stamp
+        live = {m['MatterFile'] for m in M}
+        for i in [i for i in S if i not in live]: S.pop(i); at.pop(i, None)
+    finally: write(); print(f'cc_steps.json: asked about {n:,} bills, have {len(S):,}')
+    if new: print('History lines this script has not seen before, shown in the Council\'s own words:', sorted(new))
+    today = (now - dt.timedelta(hours=5)).date().isoformat()
+    E = ask('/events', **{'$filter': f"EventDate ge datetime'{today}'", '$orderby': 'EventDate', '$top': 1000}); out = []
+    for e in E:
+        if e['EventAgendaStatusName'] != 'Final' or re.search(r'defer|cancel|postpon', f"{e.get('EventTime')} {e.get('EventComment')}", re.I): continue
+        I = ask(f"/events/{e['EventId']}/eventitems"); seen, items = set(), []
+        for x in I:
+            f, t = x.get('EventItemMatterFile'), tidy(x.get('EventItemMatterName') or x.get('EventItemTitle') or '').rstrip('.')
+            if f and f not in seen: seen.add(f); items.append([f, t, x.get('EventItemMatterType') or ''])
+        out.append([day(e['EventDate']), tidy(e.get('EventTime') or ''), tidy(e['EventBodyName']), tidy(e.get('EventLocation') or ''), e.get('EventInSiteURL') or '', tidy(e.get('EventComment') or ''), items])
+    clock = lambda t: (lambda m: (int(m[1]) % 12 + 12 * (m[3].upper() == 'P')) * 60 + int(m[2]) if m else 0)(re.match(r'(\d+):(\d+)\s*([AP])', t, re.I))
+    out.sort(key=lambda e: (e[0], clock(e[1]), e[2]))
+    json.dump({'updated': now.isoformat(timespec='minutes'), 'meetings': out}, open(f'{folder}/hearings.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+    print(f'hearings.json: {len(out)} meetings on the calendar, {len(E) - len(out)} postponed or not final')
 def council(folder, now):
     key = {'token': secret('LEGISTAR_TOKEN')}; pause = float(os.environ.get('LEGISTAR_PAUSE', .4))
     def ask(path, **q): time.sleep(pause); return get(LEG, path, q, key)
@@ -81,10 +127,12 @@ def council(folder, now):
     try:
         for m in M: i, c = one(m); cache[i] = c
     finally: json.dump(cache, open(cpath, 'w'), separators=(',', ':'), ensure_ascii=False)
+    sp = f'{folder}/cc_steps.json'; heard = {i for i, x in json.load(open(sp))['bills'].items() if x['heard']} if os.path.exists(sp) else set()
     P, T, bills, votes, odd = Index(), Index(), [], [], set()
     for m in sorted(M, key=lambda m: (m['MatterIntroDate'], m['MatterFile'])):
         c = cache[str(m['MatterId'])]; s = CC_STATUS.get(m['MatterStatusName'])
         if s is None: odd.add(m['MatterStatusName']); s = 'c'
+        if s == 'c' and m['MatterFile'] in heard: s = 'h'   # the status goes back to committee after some hearings
         topic = re.sub(r'^(Sub)?[Cc]ommittee (on|to) |^Task Force to ', '', m['MatterBodyName']); topic = 'Not assigned' if topic in ('City Council', 'Administration', 'Committee of the Whole') else topic
         who = [P(n) for n in c['sponsors']]
         title = tidy(m['MatterName'] or m['MatterTitle'] or '').rstrip('.') or 'No title posted yet'
@@ -92,6 +140,8 @@ def council(folder, now):
         bills.append([m['MatterFile'], title, who[0] if who else -1, who[1:], s, day(m['MatterIntroDate']), day(m['MatterEnactmentDate']) or day(m['MatterPassedDate']) or day(m['MatterAgendaDate']), T(topic), m['MatterId']])
     if odd: print('Council statuses this script has not seen before, shown as in committee:', odd)
     save(folder, 'cc.json', {'body': 'cc', 'label': 'this Council term, since January 2026', 'start': TERM, 'updated': now.isoformat(timespec='minutes'), 'people': P.a, 'dist': [None] * len(P.a), 'topics': T.a, 'bills': bills, 'votes': votes})
+    try: steps(folder, now, ask, sorted(M, key=lambda m: m['MatterId'], reverse=True))
+    except SystemExit as e: print(f'::warning::Bill histories stop here tonight and go on tomorrow. {e}')
 
 # ---------- State Legislature ----------
 def outcome(b, by, depth=0):
