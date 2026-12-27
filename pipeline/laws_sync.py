@@ -71,16 +71,17 @@ def council(folder, now):
                     if V: votes.append([day(h['MatterHistoryActionDate'])] + [[tidy(v['VotePersonName']) for v in V if f(v['VoteValueName'])] for f in (lambda x: x == 'Affirmative', lambda x: x == 'Negative', lambda x: x not in ('Affirmative', 'Negative'))])
         return i, {'stamp': stamp, 'sponsors': list(dict.fromkeys(tidy(s['MatterSponsorName']) for s in sp if not re.search(r'in conjunction|by request', s['MatterSponsorName'], re.I))), 'votes': votes}
     with ThreadPoolExecutor(4) as ex: cache = dict(ex.map(one, M))
+    json.dump(cache, open(cpath, 'w'), separators=(',', ':'), ensure_ascii=False)
     P, T, bills, votes, odd = Index(), Index(), [], [], set()
     for m in sorted(M, key=lambda m: (m['MatterIntroDate'], m['MatterFile'])):
         c = cache[str(m['MatterId'])]; s = CC_STATUS.get(m['MatterStatusName'])
         if s is None: odd.add(m['MatterStatusName']); s = 'c'
         topic = re.sub(r'^(Sub)?[Cc]ommittee (on|to) |^Task Force to ', '', m['MatterBodyName']); topic = 'Not assigned' if topic in ('City Council', 'Administration', 'Committee of the Whole') else topic
         who = [P(n) for n in c['sponsors']]
+        title = tidy(m['MatterName'] or m['MatterTitle'] or '').rstrip('.') or 'No title posted yet'
         for v in c['votes']: votes.append([len(bills), v[0]] + [[P(n) for n in g] for g in v[1:]])
-        bills.append([m['MatterFile'], (m['MatterName'] or m['MatterTitle']).strip().rstrip('.'), who[0] if who else -1, who[1:], s, day(m['MatterIntroDate']), day(m['MatterEnactmentDate']) or day(m['MatterPassedDate']) or day(m['MatterAgendaDate']), T(topic), m['MatterId']])
+        bills.append([m['MatterFile'], title, who[0] if who else -1, who[1:], s, day(m['MatterIntroDate']), day(m['MatterEnactmentDate']) or day(m['MatterPassedDate']) or day(m['MatterAgendaDate']), T(topic), m['MatterId']])
     if odd: print('Council statuses this script has not seen before, shown as in committee:', odd)
-    json.dump(cache, open(cpath, 'w'), separators=(',', ':'), ensure_ascii=False)
     save(folder, 'cc.json', {'body': 'cc', 'label': 'this Council term, since January 2026', 'start': TERM, 'updated': now.isoformat(timespec='minutes'), 'people': P.a, 'dist': [None] * len(P.a), 'topics': T.a, 'bills': bills, 'votes': votes})
 
 # ---------- State Legislature ----------
@@ -100,14 +101,25 @@ def state(folder, session, now):
         off = r['offsetEnd'] + 1; time.sleep(.2)
     by = {b['basePrintNo']: b for b in A if not b['billType']['resolution']}
     mem = json.load(open(f'{ROOT}/site/data/districts.topo.json'))['members']
+    # The list only remembers a bill's latest committee. A bill headed for a floor vote goes through Rules, so ask for its full history
+    # to find the committee it was first sent to. The answer never changes, so it is kept from night to night.
+    cpath = f'{folder}/st_cache_{session}.json'; first = json.load(open(cpath)) if os.path.exists(cpath) else {}
+    nycs = {'ASSEMBLY': {m[1] for m in mem.values()}, 'SENATE': {m[2] for m in mem.values()}}
+    def listed(b): return [m['committeeName'] for m in (b.get('milestones') or {}).get('items', []) + [b['status']] if m.get('committeeName') and m['statusType'] == f"IN_{b['billType']['chamber']}_COMM"]
+    def history(no):
+        r = get(OL, f'/bills/{session}/{no}', {'view': 'no_fulltext'}, key)['result']; ch = r['billType']['chamber']; time.sleep(.35)
+        c = sorted((c for c in r['pastCommittees']['items'] if c['chamber'] == ch), key=lambda c: c['referenceDate']); names = [c['name'] for c in c] + listed(r)
+        return no, next((n for n in names if not n.upper().startswith('RULES')), 'RULES')
+    ask = [no for no, b in by.items() if no not in first and ((b.get('sponsor') or {}).get('member') or {}).get('districtCode') in nycs[b['billType']['chamber']] and all(c.upper().startswith('RULES') for c in listed(b))]
+    with ThreadPoolExecutor(3) as ex: first.update(ex.map(history, ask))
+    json.dump({k: v for k, v in first.items() if v.upper() != 'RULES'}, open(cpath, 'w'), separators=(',', ':')); print(f'{session}: asked for the full history of {len(ask):,} bills')
     for lvl, ch, col in (('ad', 'ASSEMBLY', 1), ('sd', 'SENATE', 2)):
         nyc = {m[col] for m in mem.values()}; P, T, bills = Index(), Index(), []
         for b in sorted(by.values(), key=lambda b: (b['publishedDateTime'] or '', b['basePrintNo'])):
             w = (b.get('sponsor') or {}).get('member')
             if b['billType']['chamber'] != ch or not w or w['districtCode'] not in nyc: continue
-            coms = [m['committeeName'] for m in (b.get('milestones') or {}).get('items', []) + [b['status']] if m.get('committeeName') and m['statusType'] == f'IN_{ch}_COMM']
-            topic = next((c for c in coms if c != 'RULES'), coms[0] if coms else None)
-            bills.append([b['basePrintNo'], b['title'].strip().rstrip('.'), P((w['fullName'], w['districtCode'])), [], outcome(b, by), day(b['publishedDateTime']), day(b['status']['actionDate']), T(title_case(topic) if topic else 'Not assigned'), b['basePrintNo']])
+            coms = listed(b); topic = first.get(b['basePrintNo']) or next((c for c in coms if not c.upper().startswith('RULES')), None)
+            bills.append([b['basePrintNo'], b['title'].strip().rstrip('.'), P((w['fullName'], w['districtCode'])), [], outcome(b, by), day(b['publishedDateTime']), day(b['status']['actionDate']), T(title_case(topic) if topic and not topic.upper().startswith('RULES') else 'Not assigned'), b['basePrintNo']])
         save(folder, f'{lvl}_{session}.json', {'body': lvl, 'session': session, 'label': f'the {session} to {session + 1} session', 'start': f'{session}-01-01', 'updated': now.isoformat(timespec='minutes'), 'people': [p[0] for p in P.a], 'dist': [p[1] for p in P.a], 'topics': T.a, 'bills': bills, 'votes': []})
 
 def main():

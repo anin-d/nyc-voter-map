@@ -37,6 +37,7 @@ class X(BaseHTTPRequestHandler):
         elif m := re.fullmatch(r'/nyc/matters/(\d+)/histories', p): d = [{'MatterHistoryId': h['ID'], 'MatterHistoryActionId': h['ActionID'], 'MatterHistoryActionName': h['Action'], 'MatterHistoryActionBodyName': h['BodyName'], 'MatterHistoryActionDate': h['Date'], 'MatterHistoryPassedFlagName': h.get('PassedFlagName')} for h in B[int(m[1])]['History']]
         elif m := re.fullmatch(r'/nyc/eventitems/(\d+)/votes', p): d = [{'VotePersonName': v['FullName'], 'VotePersonId': v['ID'], 'VoteValueName': v['Vote']} for v in H[int(m[1])].get('Votes') or []]
         elif re.fullmatch(r'/api/bills/\d{4}', p): a, n = int(q['offset']), int(q['limit']); i = S[a - 1:a - 1 + n]; d = {'success': True, 'total': len(S), 'offsetStart': a, 'offsetEnd': a - 1 + len(i), 'limit': n, 'result': {'items': i, 'size': len(i)}}
+        elif m := re.fullmatch(r'/api/bills/\d{4}/(\w+)', p): b = next(x for x in S if x['basePrintNo'] == m[1]); d = {'success': True, 'result': {**b, 'pastCommittees': {'items': [{'chamber': b['billType']['chamber'], 'name': 'Rules', 'referenceDate': '2025-06-01'}, {'chamber': b['billType']['chamber'], 'name': 'Libraries', 'referenceDate': '2025-01-10'}]}}}
         else: code, d = 404, {}
         b = json.dumps(d).encode(); s.send_response(code); s.send_header('Content-Type', 'application/json'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
 if __name__ == '__main__': ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), X).serve_forever()
