@@ -5,8 +5,10 @@ State Senate and Assembly: Open Legislation (legislation.nysenate.gov/api/3). Ke
 Out: <folder>/cc.json, ad_<session>.json, sd_<session>.json, index.json, and cc_cache.json (what the Council API already told us).
 
 Rules that came from reading how the APIs behave:
+- The Council's firewall turns away machines that ask too much too fast. So: one question at a time with a pause, stop at the first
+  refusal, keep what was learned, and carry on the next time.
 - Legistar gives sponsors one bill at a time. Only sponsors of the bill's current version count, and the lead sponsor is the one
-  with no sequence number. Files starting with T are drafts. Unchanged bills are reused, except on Sundays, when all are asked again.
+  with no sequence number. Files starting with T are drafts. Unchanged bills are reused, and a seventh of the open ones are asked again each night.
 - A state bill replaced by its twin in the other house ("substituted") takes the twin's outcome.
 - Reasons for missing a vote (medical, parental, bereavement) are never saved. A vote is yes, no, or neither.
 Run: LEGISTAR_TOKEN=... OPENLEG_KEY=... python3 pipeline/laws_sync.py out/laws
@@ -55,7 +57,8 @@ def save(folder, name, d, old_floor=True):
 CC_STATUS = {'Enacted': 'l', "Enacted (Mayor's Desk for Signature)": 'b', 'Vetoed': 'v', 'Withdrawn': 'x', 'Filed': 'x', 'Filed (End of Session)': 'x', 'Committee': 'c', 'Introduced': 'c',
              'Reported from Committee': 'h', 'Laid Over in Committee': 'h', 'General Orders Calendar': 'h', 'Approved': 'b', 'Adopted': 'b', 'Disapproved': 'x', 'Received, Ordered, Printed and Filed': 'x'}
 def council(folder, now):
-    key = {'token': secret('LEGISTAR_TOKEN')}; ask = lambda path, **q: get(LEG, path, q, key)
+    key = {'token': secret('LEGISTAR_TOKEN')}; pause = float(os.environ.get('LEGISTAR_PAUSE', .4))
+    def ask(path, **q): time.sleep(pause); return get(LEG, path, q, key)
     cpath = f'{folder}/cc_cache.json'; cache = json.load(open(cpath)) if os.path.exists(cpath) else {}
     M, skip = [], 0
     while True:
@@ -65,7 +68,7 @@ def council(folder, now):
     if len({m['MatterId'] for m in M}) != len(M): raise SystemExit('Council: the same bill came back twice')
     def one(m):
         i, stamp = str(m['MatterId']), m['MatterLastModifiedUtc']; c = cache.get(i)
-        if c and c['stamp'] == stamp and (now.weekday() != 6 or m['MatterStatusName'] == 'Enacted'): return i, c
+        if c and c['stamp'] == stamp and (m['MatterId'] % 7 != now.toordinal() % 7 or m['MatterStatusName'] == 'Enacted'): return i, c
         sp = [s for s in ask(f'/matters/{i}/sponsors') if s['MatterSponsorMatterVersion'] == m['MatterVersion'] and s.get('MatterSponsorName')]
         sp.sort(key=lambda s: s['MatterSponsorSequence'] or 0); votes = []
         # bills waiting for the mayor have been voted on but have no passed date yet, so go by status too
@@ -75,8 +78,9 @@ def council(folder, now):
                     V = ask(f"/eventitems/{h['MatterHistoryId']}/votes")
                     if V: votes.append([day(h['MatterHistoryActionDate'])] + [[tidy(v['VotePersonName']) for v in V if f(v['VoteValueName'])] for f in (lambda x: x == 'Affirmative', lambda x: x == 'Negative', lambda x: x not in ('Affirmative', 'Negative'))])
         return i, {'stamp': stamp, 'sponsors': list(dict.fromkeys(tidy(s['MatterSponsorName']) for s in sp if not re.search(r'in conjunction|by request', s['MatterSponsorName'], re.I))), 'votes': votes}
-    with ThreadPoolExecutor(4) as ex: cache = dict(ex.map(one, M))
-    json.dump(cache, open(cpath, 'w'), separators=(',', ':'), ensure_ascii=False)
+    try:
+        for m in M: i, c = one(m); cache[i] = c
+    finally: json.dump(cache, open(cpath, 'w'), separators=(',', ':'), ensure_ascii=False)
     P, T, bills, votes, odd = Index(), Index(), [], [], set()
     for m in sorted(M, key=lambda m: (m['MatterIntroDate'], m['MatterFile'])):
         c = cache[str(m['MatterId'])]; s = CC_STATUS.get(m['MatterStatusName'])
@@ -142,5 +146,10 @@ def main():
         if secret(var): print(f'{name}: key has {len(secret(var))} characters'); part(name, fn)
     ses = sorted((int(f[3:7]) for f in os.listdir(folder) if re.fullmatch(r'ad_\d{4}\.json', f)), reverse=True)
     json.dump({'updated': now.isoformat(timespec='minutes'), 'cc': os.path.exists(f'{folder}/cc.json'), 'sessions': ses}, open(f'{folder}/index.json', 'w'))
-    if failed: sys.exit('Not updated: ' + ', '.join(failed))
+    # one bad night is a note; three days without fresh numbers is a failure worth an email
+    for name, f in (('City Council', 'cc.json'), ('State Legislature', f'ad_{ses[0]}.json' if ses else 'ad.json')):
+        if name in failed:
+            old = 99 if not os.path.exists(f'{folder}/{f}') else (now - dt.datetime.fromisoformat(json.load(open(f'{folder}/{f}'))['updated'])).days
+            print(f"::warning::{name} wasn't updated. Its numbers are {old} days old")
+            if old >= 3: sys.exit(f'{name} has had no update for {old} days')
 if __name__ == '__main__': main()
