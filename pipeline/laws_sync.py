@@ -25,11 +25,16 @@ def get(base, path, params, key):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'opennyc.us nightly sync', 'Accept': 'application/json'}), timeout=90) as r: return json.load(r)
         except urllib.error.HTTPError as e:
-            if e.code not in (429, 500, 502, 503, 504) or n == 5: raise SystemExit(f'{path} answered {e.code}' + (': the key was refused' if e.code in (401, 403) else ''))
+            if e.code not in (429, 500, 502, 503, 504) or n == 5:
+                # their firewall answers with a page of its own; that page repeats the address, key included, so never print it
+                wall = b'Access Denied' in e.read(4000)
+                raise SystemExit(f'{path} answered {e.code}' + (': blocked by their firewall before the key was read' if wall else ': the key was refused' if e.code in (401, 403) else ''))
             time.sleep(float(e.headers.get('Retry-After') or 2 ** n) + random.random())
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
             if n == 5: raise SystemExit(f'{path} did not answer: {type(e).__name__}')
             time.sleep(2 ** n + random.random())
+# a key pasted with quote marks, spaces or a line break around it still works
+secret = lambda name: os.environ.get(name, '').strip().strip('"\'“”').strip()
 tidy = lambda s: ' '.join(s.split())
 day = lambda s: (s or '')[:10] if (s or '') > '1900' else ''
 def title_case(s): return ' '.join(w if i and w in SMALL else re.sub(r'(^|[-/])([a-z])', lambda m: m[1] + m[2].upper(), w) for i, w in enumerate(s.lower().split()))
@@ -50,7 +55,7 @@ def save(folder, name, d, old_floor=True):
 CC_STATUS = {'Enacted': 'l', "Enacted (Mayor's Desk for Signature)": 'b', 'Vetoed': 'v', 'Withdrawn': 'x', 'Filed': 'x', 'Filed (End of Session)': 'x', 'Committee': 'c', 'Introduced': 'c',
              'Reported from Committee': 'h', 'Laid Over in Committee': 'h', 'General Orders Calendar': 'h', 'Approved': 'b', 'Adopted': 'b', 'Disapproved': 'x', 'Received, Ordered, Printed and Filed': 'x'}
 def council(folder, now):
-    key = {'token': os.environ['LEGISTAR_TOKEN']}; ask = lambda path, **q: get(LEG, path, q, key)
+    key = {'token': secret('LEGISTAR_TOKEN')}; ask = lambda path, **q: get(LEG, path, q, key)
     cpath = f'{folder}/cc_cache.json'; cache = json.load(open(cpath)) if os.path.exists(cpath) else {}
     M, skip = [], 0
     while True:
@@ -94,7 +99,7 @@ def outcome(b, by, depth=0):
     if st == 'DELIVERED_TO_GOV' or {'PASSED_ASSEMBLY', 'PASSED_SENATE'} <= past: return 'b'
     return 'p' if own in past else 'h' if st in ('ASSEMBLY_FLOOR', 'SENATE_FLOOR') else 'c'
 def state(folder, session, now):
-    key = {'key': os.environ['OPENLEG_KEY']}; A, off = [], 1
+    key = {'key': secret('OPENLEG_KEY')}; A, off = [], 1
     while True:
         r = get(OL, f'/bills/{session}', {'limit': 1000, 'offset': off}, key); A += r['result']['items']
         if not r['result']['items'] or r['offsetEnd'] >= r['total']: break
@@ -125,11 +130,17 @@ def state(folder, session, now):
 def main():
     folder = sys.argv[1] if len(sys.argv) > 1 else f'{ROOT}/out/laws'; os.makedirs(folder, exist_ok=True)
     now = dt.datetime.fromisoformat(os.environ['LAWS_NOW']) if os.environ.get('LAWS_NOW') else dt.datetime.now(dt.timezone.utc)
-    if os.environ.get('LEGISTAR_TOKEN'): council(folder, now)
-    if os.environ.get('OPENLEG_KEY'):
+    failed = []
+    def part(name, fn):   # one API being down doesn't cost the other its update
+        try: fn()
+        except SystemExit as e: failed.append(name); print(f'{name} not updated. {e}')
+    def both_houses():
         s = now.year - (now.year % 2 == 0); state(folder, s, now)
         # governors sign and veto the last session's bills into the new year, and new members have no record yet
-        if now.year == s and now.month <= 3 or not os.path.exists(f'{folder}/ad_{s - 2}.json') and now.year == s: state(folder, s - 2, now)
+        if now.year == s and (now.month <= 3 or not os.path.exists(f'{folder}/ad_{s - 2}.json')): state(folder, s - 2, now)
+    for name, var, fn in (('City Council', 'LEGISTAR_TOKEN', lambda: council(folder, now)), ('State Legislature', 'OPENLEG_KEY', both_houses)):
+        if secret(var): print(f'{name}: key has {len(secret(var))} characters'); part(name, fn)
     ses = sorted((int(f[3:7]) for f in os.listdir(folder) if re.fullmatch(r'ad_\d{4}\.json', f)), reverse=True)
     json.dump({'updated': now.isoformat(timespec='minutes'), 'cc': os.path.exists(f'{folder}/cc.json'), 'sessions': ses}, open(f'{folder}/index.json', 'w'))
+    if failed: sys.exit('Not updated: ' + ', '.join(failed))
 if __name__ == '__main__': main()

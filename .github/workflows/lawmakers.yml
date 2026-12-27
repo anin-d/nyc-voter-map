@@ -39,8 +39,10 @@ jobs:
           if [ -z "$LEGISTAR_TOKEN$OPENLEG_KEY" ]; then echo "::error::Add LEGISTAR_TOKEN and OPENLEG_KEY under Settings, Secrets and variables, Actions"; exit 1; fi
           python pipeline/laws_sync.py live/laws
       - name: Publish
+        if: ${{ !cancelled() }}   # publish whichever of the two answered
         run: |
           cd live
+          [ -f laws/index.json ] || exit 0
           git init -q -b live-data && git add laws
           git -c user.name="laws-bot" -c user.email="laws-bot@users.noreply.github.com" commit -qm "Bills and votes $(date -u +%Y-%m-%d)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" live-data
