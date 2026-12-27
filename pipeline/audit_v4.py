@@ -32,7 +32,8 @@ J = lambda p: json.load(open(f'{SITE}/{p}'))
 # ---------------------------------------------------------------- A, B
 h('A. Election results vs certified recaps')
 ELECTION_DIRS = {'2024-general': '20241105General Election', '2025-primary': '20250624Primary Election',
-                 '2025-general': '20251104General Election', '2026-primary': '20260623Primary Election'}
+                 '2025-general': '20251104General Election', '2026-primary': '20260623Primary Election',
+                 '2026-general': '20261103General Election'}
 def recaps(folder):
     """{contest code: {(AD, unit): votes}} from the certified recap CSVs. A file name starts with an 11-character code:
     party (2), county (1; 0 for a citywide or crossover file covering every county), contest (8). A contest with a

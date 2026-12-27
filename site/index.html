@@ -51,7 +51,7 @@
         <p class="src" id="layerSrc"></p>
       </div>
       <div class="layer-foot">
-        <details id="mapExtras"><summary>Lines and poll sites</summary><div><div class="chips" id="lineToggles"></div></div></details>
+        <details id="mapExtras"><summary>District lines</summary><div><div class="chips" id="lineToggles"></div></div></details>
       </div>
     </section>
 
@@ -110,20 +110,19 @@
     <h3>Sources</h3>
     <ul>
       <li><b>Voters:</b> NYS Board of Elections, enrollment by election district, party and status, as of February 20, 2026. 5,359,346 voters.</li>
-      <li><b>Election results:</b> NYC Board of Elections certified results by election district for the November 2024 general, June 2025 primary, November 2025 general and June 2026 primary. Ranked-choice rounds for the June 2025 primary come from the Board’s cast vote records.</li>
+      <li><b>Election results:</b> NYC Board of Elections certified results by election district for the November 2024 general, June 2025 primary, November 2025 general, June 2026 primary and November 2026 general. The 2026 general was certified December 1, 2026. Ranked-choice rounds for the June 2025 primary come from the Board’s cast vote records.</li>
       <li><b>Residents:</b> U.S. Census Bureau, American Community Survey 2020 to 2024 5-year estimates by census tract, and the Bureau’s citizen voting-age population special tabulation (2020 to 2024) by block group.</li>
       <li><b>Homes:</b> NYC Department of City Planning, PLUTO 26v2 tax lots; NYC Open Data building footprints; NYCHA development boundaries and Development Data Book.</li>
       <li><b>Neighborhood conditions:</b> pulled from NYC Open Data’s API each week: 311 service requests, HPD housing code violations, marshals’ evictions and NYPD complaints. <span id="condWindows"></span></li>
       <li><b>Representatives:</b> council.nyc.gov, nyassembly.gov, nysenate.gov and the Clerk of the U.S. House, checked against certified winners and OpenStates.</li>
-      <li><b>Poll sites:</b> NYC Board of Elections poll site lists for the November 3, 2026 general election.</li>
       <li><b>Money:</b> NYC Council expense funding disclosure for fiscal year 2027; NYC Campaign Finance Board 2025 contributions; Federal Election Commission individual contributions for 2025 to 2026.</li>
       <li><b>Lines:</b> NYC Department of City Planning election district releases and district lines. <b>Address search:</b> NYC Planning Labs GeoSearch. <b>Basemap:</b> Esri.</li>
     </ul>
 
     <h3>Election results</h3>
-    <p>Each election is shown on the election district lines in force on its election day. The June 2026 primary used the same lines as this map. Earlier elections used older lines, so when you view them by election district the map switches to those lines. Council, Assembly, Senate and Congressional lines did not change across these elections, so district totals line up with the rest of the site.</p>
-    <p>A candidate who ran on more than one party line has those lines added together. When the Board counted small election districts together with a neighbor, the votes are reported under the host district. Turnout compares ballots with the February 2026 voter roll, so it is only shown where the two line up in time and place: the June 2026 primary everywhere, and the November 2025 general for whole districts.</p>
-    <p>Checks: every district total matches the Board’s certified recaps, and every ballot in a district race sits in the district the Board assigned it to. The ranked-choice count reproduces the Board’s certified final round exactly for 37 of 38 contests; the Republican primary in Council District 47 was certified by hand count and is left out.</p>
+    <p>Each election is shown on the election district lines in force on its election day. The June and November 2026 elections used the same lines as this map. Earlier elections used older lines, so when you view them by election district the map switches to those lines. Council, Assembly, Senate and Congressional lines did not change across these elections, so district totals line up with the rest of the site.</p>
+    <p>A candidate who ran on more than one party line has those lines added together. When the Board counted small election districts together with a neighbor, the votes are reported under the host district. Turnout for the November 2026 general compares ballots with the State Board’s voter roll of November 1, 2026. Turnout for other elections uses the February 2026 roll, so it is only shown where the two line up in time and place: the June 2026 primary everywhere, and the November 2025 general for whole districts. Ballot counts are the Board’s certified totals, which include overseas ballots that carry only federal races.</p>
+    <p>Checks: every district total matches the Board’s certified recaps, and every ballot in a district race sits in the district the Board assigned it to. State and federal races from November 2026 also match the State Board of Elections’ own certified count, county by county. The ranked-choice count reproduces the Board’s certified final round exactly for 37 of 38 contests; the Republican primary in Council District 47 was certified by hand count and is left out.</p>
 
     <h3>Who lives here</h3>
     <p>Tracts and election districts don’t line up, so each tract is split using 2020 Census blocks: a block’s residents go to the election district its center falls in. Eligible voters come from the Bureau’s official citizen voting-age tabulation, split the same way from block groups. Districts are the sum of their election districts.</p>
@@ -135,8 +134,8 @@
     <h3>Neighborhood conditions</h3>
     <p>Each source covers its latest 12 complete months, so the windows can differ by source. A record with a tax lot is placed in the election district that holds the lot. Other records use their map point; NYPD points sit on street centerlines and corners, and election district lines run down streets, so a point within 25 feet of a line is shared equally among the districts there. Evictions without a location are placed by address when the house number, street, borough and ZIP code all match. Rates use 2020 Census counts: residents for 311 and crime, homes for housing violations and evictions. Places with few residents, like Midtown, show very high rates per resident.</p>
 
-    <h3>Representatives and poll sites</h3>
-    <p>Representatives come from each body’s official roster and are checked against the winners in our certified results and against OpenStates. Where they differ, the seat changed hands after that election (Council District 3, Senate Districts 22 and 47) or is vacant (Senate District 12, since August 2026). Poll sites are the Board’s lists for November 3, 2026. The Board created 71 new election districts for that election that are not on any city map yet; if your Assembly district is flagged, confirm your site at <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>
+    <h3>Representatives</h3>
+    <p>Representatives come from each body’s official roster, last checked December 27, 2026, and are compared with the certified winners and with OpenStates. Six seats changed hands between general elections: Council District 3, Assembly Districts 36 and 74, and Senate Districts 12, 22 and 47. New terms start January 1, 2027 for the State Senate and Assembly and January 3 for Congress, and each profile switches to the certified winner on that day. For your poll site, check <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>
 
     <h3>Money</h3>
     <p>Council discretionary funding is every designation in the Council’s fiscal year 2027 disclosure, credited to the sponsoring member’s district. Speaker’s initiatives, borough delegations and citywide initiatives are kept separate. Donations are by the donor’s ZIP code, using the health department’s ZIP areas. City races are net of refunds. Federal totals count each gift once, under the committee that received it, including gifts made through ActBlue and WinRed. The FEC only lists donors who give a committee more than $200 in the cycle.</p>

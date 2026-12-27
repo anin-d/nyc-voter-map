@@ -64,7 +64,7 @@ Vi = V.merge(lines, on=['election', 'contest_id', 'ballot_line', 'candidate'])[[
 lines.to_sql('results_lines', con, index=False, if_exists='replace'); Vi.to_sql('results_votes', con, index=False, if_exists='replace')
 # no indexes, to keep the download small; CREATE INDEX on results_votes(line_id) speeds up big queries
 con.execute('CREATE VIEW results_by_ed AS SELECT l.election, l.contest_id, v.elect_dist, l.ballot_line, l.candidate, v.votes FROM results_votes v JOIN results_lines l USING (line_id)')
-con.execute('INSERT INTO metadata VALUES (?,?)', ('results_by_ed', 'View: certified results by ED for all four elections. ballot_line "__ballots__" is ballots cast in the ED for that contest; other rows are votes on each ballot line (zero-vote rows left out). ED numbers follow results_contests.ed_lines.'))
+con.execute('INSERT INTO metadata VALUES (?,?)', ('results_by_ed', 'View: certified results by ED for all five elections. ballot_line "__ballots__" is ballots cast in the ED for that contest; other rows are votes on each ballot line (zero-vote rows left out). ED numbers follow results_contests.ed_lines.'))
 put(comb, 'results_combined_eds', 'EDs the Board of Elections reported together with a neighboring ED; their votes are in the host ED rows.')
 put(pd.DataFrame(rcv, columns=['election', 'contest_id', 'elect_dist', 'ballots', 'exhausted', 'finalist_1', 'finalist_1_votes', 'finalist_2', 'finalist_2_votes']),
     'results_rcv_final_round_by_ed', 'June 2025 primary ranked-choice contests: each ballot counted where it was cast, in the final round (from the BOE cast vote records; totals equal the certified final round).')

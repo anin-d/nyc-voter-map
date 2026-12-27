@@ -1,4 +1,4 @@
-"""Election results by ED for four elections, on the ED lines in force at each election.
+"""Election results by ED for five elections, on the ED lines in force at each election.
 
 Inputs:  raw/results/<election folder>/*EDLevel.csv  (NYC BOE, certified ED-level results)
          raw/ed_vintages/nyed_<v>/nyed_<v>/nyed.shp (NYC DCP ED releases)
@@ -6,7 +6,7 @@ Outputs: site/data/results/<election>.json   one file per election, loaded on de
          site/data/results/<election>.topo.json  ED lines for elections held on older lines
          data/results/results_by_ed.csv, results_by_<level>.csv  long tables for downloads
 """
-import os, re, csv, glob, json, subprocess
+import os, re, sys, csv, glob, json, subprocess
 import numpy as np, pandas as pd, geopandas as gpd
 
 ROOT = os.environ.get('CITYOPEN_ROOT', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -19,8 +19,10 @@ ELECTIONS = [
     ('2025-primary', '20250624Primary Election', '2025 Primary Election', '2025-06-24', '25b'),
     ('2025-general', '20251104General Election', '2025 General Election', '2025-11-04', '25c'),
     ('2026-primary', '20260623Primary Election', '2026 Primary Election', '2026-06-23', '26b'),
+    ('2026-general', '20261103General Election', '2026 General Election', '2026-11-03', '26c'),
 ]
 CURRENT_VINTAGE = '26b'              # the Feb 2026 enrollment and the site's ED map use these lines
+SAME_LINES = {'26b', '26c'}          # 26c has the same 4,214 EDs as 26b; check_same_lines() asserts it
 COUNTERS = ['Public Counter', 'Manually Counted Emergency', 'Absentee / Military', 'Affidavit', 'Federal']
 SKIP_OFFICES = re.compile(r'County Committee|Delegate to', re.I)
 num = lambda s: int(str(s).replace(',', '') or 0)
@@ -72,11 +74,22 @@ def vintage_members(v):
         out[k] = top[col]; worst[k] = top.share
     return out, worst, eds
 
-def main():
+def check_same_lines(v):
+    """A release may only be drawn on the site's map if it has the same EDs in the same place (line cleanups under 0.001 sq mi)."""
+    a, b = [gpd.read_file(f'{ROOT}/raw/ed_vintages/nyed_{x}/nyed_{x}/nyed.shp').to_crs(2263).assign(ed=lambda g: g.ElectDist.astype(int)).set_index('ed').geometry.make_valid().sort_index()
+            for x in (CURRENT_VINTAGE, v)]
+    assert a.index.equals(b.index), f'{v} has different EDs than {CURRENT_VINTAGE}'
+    moved = a.symmetric_difference(b).area.max() / 5280 ** 2
+    assert moved < .001, f'{v}: an ED moved by {moved:.4f} square miles since {CURRENT_VINTAGE}'
+
+def main(only=None):
+    """only: rebuild these election ids and leave the other published files as they are (their raw files are not needed)."""
     enroll = json.load(open(f'{SITE}/data/enroll.json'))['ed']
     summary = []
     long_rows = []
     for eid, folder, label, date, vint in ELECTIONS:
+        if only and eid not in only: continue
+        if vint in SAME_LINES and vint != CURRENT_VINTAGE: check_same_lines(vint)
         df = parse(folder)
         df = df[~df.office.str.contains(SKIP_OFFICES)]
         # combined EDs: their votes are reported under a host ED
@@ -97,10 +110,13 @@ def main():
             choices = [u for u in g.unit.unique() if u not in COUNTERS]
             # candidates: same person across party lines adds up; keep the lines too
             def person(u): return re.sub(r'\s*\((?!Write-In)[^)]*\)\s*$', '', u).strip()
-            cands = {}
+            # the BOE can spell one person two ways across lines ("Jean Jacques", "Jean-Jacques"), so match on letters and digits only
+            cands, spelled = {}, {}
             for u in choices:
                 if u == 'Scattered': continue
-                cands.setdefault(person(u), []).append(u)
+                nm = spelled.setdefault(re.sub(r'[^a-z0-9]', '', person(u).lower()), person(u))
+                cands.setdefault(nm, []).append(u)
+            name_of = {l: c for c in cands for l in cands[c]}
             order = sorted(cands, key=lambda c: -g[g.unit.isin(cands[c])].tally.sum())
             lines = [l for c in order for l in cands[c]] + (['Scattered'] if 'Scattered' in choices else [])
             piv = g.pivot_table(index='ed', columns='unit', values='tally', aggfunc='sum').fillna(0).astype(int)
@@ -115,7 +131,7 @@ def main():
                              'vote_for': vote_for, 'candidates': [{'name': c, 'lines': cands[c], 'votes': sum(totals[l] for l in cands[c])} for c in order],
                              'lines': lines, 'ballots': int(piv['__ballots'].sum()), 'rows': rows})
             for e, r in piv.iterrows():
-                for l in lines: long_rows.append((eid, cid, title, int(e), l, person(l) if l != 'Scattered' else 'Write-ins', int(r[l])))
+                for l in lines: long_rows.append((eid, cid, title, int(e), l, name_of.get(l, 'Write-ins'), int(r[l])))
                 long_rows.append((eid, cid, title, int(e), '__ballots', 'Ballots cast', int(r['__ballots'])))
         rcv_file = f'{SITE}/data/results/{eid}-rcv.json'
         if os.path.exists(rcv_file):          # ranked-choice contests come from the cast vote records (rcv_build.py)
@@ -131,10 +147,14 @@ def main():
         used = set(int(e) for c in contests for e in c['rows']) | set(host) | set(host.values()) | set(int(e) for c in contests for e in c.get('rcv', {}).get('rows', {}))
         memb = {str(e): [None if pd.isna(mem.at[e, k]) else (int(mem.at[e, k]) if k != 'boro' else mem.at[e, k]) for k in ['cc', 'ad', 'sd', 'cd', 'boro']] for e in sorted(used) if e in known}
         split = {k: int((worst[k].reindex(list(used)).dropna() < 0.95).sum()) for k in worst}
-        payload = {'id': eid, 'label': label, 'date': date, 'vintage': vint, 'same_lines_as_map': vint == CURRENT_VINTAGE,
+        payload = {'id': eid, 'label': label, 'date': date, 'vintage': vint, 'same_lines_as_map': vint in SAME_LINES,
                    'combined': {str(k): v for k, v in host.items()}, 'eds': memb, 'contests': contests}
+        roll = f'{ROOT}/pipeline/ref/roll_{eid}.json'      # voter roll from the week of the election, for turnout
+        if os.path.exists(roll):
+            r = json.load(open(roll)); assert set(r['ed']) <= set(memb), f'{eid}: voter roll has EDs that are not on the map'
+            payload['roll'] = {'asof': r['asof'], 'ed': r['ed']}
         json.dump(payload, open(f'{SITE}/data/results/{eid}.json', 'w'), separators=(',', ':'))
-        if vint != CURRENT_VINTAGE:
+        if vint not in SAME_LINES:
             src = f'{OUT}/eds_{vint}.geojson'
             eds[['ed', 'geometry']].rename(columns={'ed': 'id'}).to_crs(4326).to_file(src, driver='GeoJSON')
             subprocess.run(f'npx mapshaper -i {src} name=ed -clean -simplify 40% keep-shapes -o {SITE}/data/results/{eid}.topo.json format=topojson quantization=1e6',
@@ -148,9 +168,9 @@ def main():
     for e, f, l, d, v in ELECTIONS:
         for c in json.load(open(f'{SITE}/data/results/{e}.json'))['contests']:
             index.append([e, c['id'], c['title'], [x['name'] for x in c['candidates']][:12], c['ballots']])
-    json.dump({'elections': [{'id': e, 'label': l, 'date': d, 'vintage': v, 'same_lines_as_map': v == CURRENT_VINTAGE} for e, f, l, d, v in ELECTIONS],
+    json.dump({'elections': [{'id': e, 'label': l, 'date': d, 'vintage': v, 'same_lines_as_map': v in SAME_LINES} for e, f, l, d, v in ELECTIONS],
                'contests': index}, open(f'{SITE}/data/results/elections.json', 'w'), separators=(',', ':'), ensure_ascii=False)
     print('rows', len(L))
 
 if __name__ == '__main__':
-    main()
+    main(set(sys.argv[1:]))              # python3 pipeline/results_build.py 2026-general

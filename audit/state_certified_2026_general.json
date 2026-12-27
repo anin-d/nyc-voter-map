@@ -1,0 +1,6282 @@
+{
+"source": "https://elections.ny.gov/certified-november-3-2026-general-election-results",
+"file": "2026 GE Accessible Results CERTIFIED 12092026.xlsx",
+"note": "Sheets with New York City counties, as published",
+"sheets": {
+"Governor": [
+[
+"Governor/ Lt. Governor - General Election - November 3, 2026",
+"",
+"",
+"",
+"",
+"",
+"",
+"",
+"",
+""
+],
+[
+"County",
+"Kathy C. Hochul/ Adrienne E. Adams (DEM)",
+"Bruce A. Blakeman/ Todd Hood (REP)",
+"Bruce A. Blakeman/ Todd Hood (CON)",
+"Kathy C. Hochul/ Adrienne E. Adams (WOR)",
+"Bruce A. Blakeman/ Todd Hood (VA)",
+"Blank",
+"Void",
+"Scattering",
+"Total Votes by County"
+],
+[
+"Bronx County",
+"197247",
+"37642",
+"3203",
+"14473",
+"1234",
+"2802",
+"",
+"429",
+"257030"
+],
+[
+"Kings County",
+"429750",
+"123462",
+"8618",
+"100953",
+"2824",
+"8799",
+"",
+"1502",
+"675908"
+],
+[
+"New York County",
+"365424",
+"84579",
+"4502",
+"58529",
+"2421",
+"5004",
+"",
+"1284",
+"521743"
+],
+[
+"Queens County",
+"329993",
+"131579",
+"8332",
+"43185",
+"2697",
+"4264",
+"",
+"1053",
+"521103"
+],
+[
+"Richmond County",
+"53499",
+"74899",
+"4554",
+"4440",
+"885",
+"940",
+"",
+"219",
+"139436"
+],
+[
+"Total Votes by Party",
+"3403171",
+"2216076",
+"241298",
+"392470",
+"42347",
+"65047",
+"3413",
+"13257",
+"6377079"
+],
+[
+"Total Votes by Candidate",
+"3795641",
+"2499721",
+"",
+"",
+"",
+"65047",
+"3413",
+"13257",
+""
+]
+],
+"Comptroller": [
+[
+"Comptroller - General Election - November 3, 2026",
+"",
+""
+],
+[
+"County",
+"Thomas P. DiNapoli (DEM)",
+"Joseph Hernandez (REP)",
+"Joseph Hernandez (CON)",
+"Thomas P. DiNapoli (WOR)",
+"Blank",
+"Void",
+"Scattering",
+"Total Votes by County"
+],
+[
+"Bronx County",
+"189504",
+"35337",
+"4060",
+"15678",
+"12163",
+"",
+"288",
+"257030"
+],
+[
+"Kings County",
+"427542",
+"102950",
+"8970",
+"108381",
+"27008",
+"",
+"1057",
+"675908"
+],
+[
+"New York County",
+"365746",
+"72573",
+"5298",
+"62850",
+"14589",
+"",
+"687",
+"521743"
+],
+[
+"Queens County",
+"332138",
+"118023",
+"9024",
+"47549",
+"13707",
+"",
+"662",
+"521103"
+],
+[
+"Richmond County",
+"55708",
+"71347",
+"4600",
+"5261",
+"2386",
+"",
+"134",
+"139436"
+],
+[
+"Total Votes by Party",
+"3551356",
+"1925971",
+"241110",
+"469896",
+"180748",
+"2418",
+"5580",
+"6377079"
+],
+[
+"Total Votes by Candidate",
+"4021252",
+"2167081",
+"",
+"",
+"180748",
+"2418",
+"5580",
+""
+]
+],
+"Attorney General": [
+[
+"Attorney General - General Election - November 3, 2026",
+"",
+""
+],
+[
+"County",
+"Letitia A. James (DEM)",
+"Saritha Komatireddy (REP)",
+"Saritha Komatireddy (CON)",
+"Letitia A. James (WOR)",
+"Blank",
+"Void",
+"Scattering",
+"Total Votes by County"
+],
+[
+"Bronx County",
+"194288",
+"36948",
+"4032",
+"15271",
+"6315",
+"",
+"176",
+"257030"
+],
+[
+"Kings County",
+"418452",
+"121391",
+"10326",
+"107044",
+"17873",
+"",
+"822",
+"675908"
+],
+[
+"New York County",
+"347261",
+"95233",
+"6777",
+"61591",
+"10265",
+"",
+"616",
+"521743"
+],
+[
+"Queens County",
+"320488",
+"132725",
+"10539",
+"45478",
+"11333",
+"",
+"540",
+"521103"
+],
+[
+"Richmond County",
+"52159",
+"74907",
+"5057",
+"4533",
+"2665",
+"",
+"115",
+"139436"
+],
+[
+"Total Votes by Party",
+"3346695",
+"2177172",
+"274417",
+"427774",
+"144962",
+"1450",
+"4609",
+"6377079"
+],
+[
+"Total Votes by Candidate",
+"3774469",
+"2451589",
+"",
+"",
+"144962",
+"1450",
+"4609",
+""
+]
+],
+"CD 3": [
+[
+"Representative in Congress - District 3 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Nassau County Vote Results",
+"Part of Queens County Vote Results",
+"Part of Suffolk Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Thomas R. Suozzi (DEM)",
+"110106",
+"32522",
+"11240",
+"153868",
+"153868"
+],
+[
+"Michael J. LiPetri Jr (REP)",
+"88656",
+"19475",
+"6754",
+"114885",
+"124539"
+],
+[
+"Michael J. LiPetri Jr (CON)",
+"7140",
+"1515",
+"999",
+"9654",
+""
+],
+[
+"Blank",
+"4325",
+"1280",
+"364",
+"5969",
+""
+],
+[
+"Void",
+"139",
+"",
+"2",
+"141",
+""
+],
+[
+"Scattering",
+"537",
+"191",
+"21",
+"749",
+""
+],
+[
+"Total Votes by County",
+"210903",
+"54983",
+"19380",
+"285266",
+""
+]
+],
+"CD 5": [
+[
+"Representative in Congress - District 5 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Gregory W. Meeks (DEM)",
+"135446",
+"135446",
+"135446"
+],
+[
+"George Marsh (REP)",
+"31200",
+"31200",
+"32117"
+],
+[
+"George Marsh (QU)",
+"917",
+"917",
+""
+],
+[
+"Blank",
+"5567",
+"5567",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"409",
+"409",
+""
+],
+[
+"Total Votes by County",
+"173539",
+"173539",
+""
+]
+],
+"CD 6": [
+[
+"Representative in Congress - District 6 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Grace Meng (DEM)",
+"98200",
+"98200",
+"98200"
+],
+[
+"Joseph Chou (REP)",
+"40217",
+"40217",
+"43219"
+],
+[
+"Joseph Chou (CON)",
+"3002",
+"3002",
+""
+],
+[
+"Blank",
+"5125",
+"5125",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"1113",
+"1113",
+""
+],
+[
+"Total Votes by County",
+"147657",
+"147657",
+""
+]
+],
+"CD 7": [
+[
+"Representative in Congress - District 7 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Claire Valdez (DEM)",
+"70418",
+"41879",
+"112297",
+"151437"
+],
+[
+"Melvin Rivera (REP)",
+"10980",
+"13328",
+"24308",
+"26452"
+],
+[
+"Melvin Rivera (CON)",
+"999",
+"1145",
+"2144",
+""
+],
+[
+"Claire Valdez (WOR)",
+"26082",
+"13058",
+"39140",
+""
+],
+[
+"Priscilla Ghaznavi (OF)",
+"1857",
+"547",
+"2404",
+"2404"
+],
+[
+"Blank",
+"4922",
+"1607",
+"6529",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"441",
+"162",
+"603",
+""
+],
+[
+"Total Votes by County",
+"115699",
+"71726",
+"187425",
+""
+]
+],
+"CD 8": [
+[
+"Representative in Congress - District 8 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Hakeem S. Jeffries (DEM)",
+"135688",
+"135688",
+"135688"
+],
+[
+"Lewis Mizrahi (REP)",
+"31635",
+"31635",
+"34034"
+],
+[
+"Lewis Mizrahi (CON)",
+"2399",
+"2399",
+""
+],
+[
+"Blank",
+"10466",
+"10466",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"2358",
+"2358",
+""
+],
+[
+"Total Votes by County",
+"182546",
+"182546",
+""
+]
+],
+"CD 9": [
+[
+"Representative in Congress - District 9 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Yvette D. Clarke (DEM)",
+"154498",
+"154498",
+"154498"
+],
+[
+"Joel Azumah (REP)",
+"29275",
+"29275",
+"31935"
+],
+[
+"Joel Azumah (CON)",
+"2660",
+"2660",
+""
+],
+[
+"Blank",
+"12224",
+"12224",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"1645",
+"1645",
+""
+],
+[
+"Total Votes by County",
+"200302",
+"200302",
+""
+]
+],
+"CD 10": [
+[
+"Representative in Congress - District 10 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Brad Lander (DEM)",
+"74205",
+"63921",
+"138126",
+"180857"
+],
+[
+"Jennifer E. Moore (REP)",
+"14838",
+"16534",
+"31372",
+"33969"
+],
+[
+"Jennifer E. Moore (CON)",
+"1491",
+"1106",
+"2597",
+""
+],
+[
+"Brad Lander (WOR)",
+"30206",
+"12525",
+"42731",
+""
+],
+[
+"Blank",
+"4523",
+"3104",
+"7627",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"1095",
+"886",
+"1981",
+""
+],
+[
+"Total Votes by County",
+"126358",
+"98076",
+"224434",
+""
+]
+],
+"CD 11": [
+[
+"Representative in Congress - District 11 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Richmond County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Mike DeCillis (DEM)",
+"27713",
+"55488",
+"83201",
+"83201"
+],
+[
+"Nicole Malliotakis (REP)",
+"20806",
+"76614",
+"97420",
+"104400"
+],
+[
+"Nicole Malliotakis (CON)",
+"1746",
+"5234",
+"6980",
+""
+],
+[
+"Blank",
+"2723",
+"2119",
+"4842",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"48",
+"186",
+"234",
+""
+],
+[
+"Total Votes by County",
+"53036",
+"139641",
+"192677",
+""
+]
+],
+"CD 12": [
+[
+"Representative in Congress - District 12 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Micah C. Lasher (DEM)",
+"209715",
+"209715",
+"209715"
+],
+[
+"Caroline Shinkle (REP)",
+"51473",
+"51473",
+"54495"
+],
+[
+"Caroline Shinkle (CON)",
+"3022",
+"3022",
+""
+],
+[
+"Wilneida Negron (FAU)",
+"3124",
+"3124",
+"3124"
+],
+[
+"Karen Ortiz (KO)",
+"3857",
+"3857",
+"3857"
+],
+[
+"Blank",
+"6783",
+"6783",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"672",
+"672",
+""
+],
+[
+"Total Votes by County",
+"278646",
+"278646",
+""
+]
+],
+"CD 13": [
+[
+"Representative in Congress - District 13 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Darializa Avila Chevalier (DEM)",
+"21652",
+"100582",
+"122234",
+"148428"
+],
+[
+"Jomo M. Williams (REP)",
+"4716",
+"14465",
+"19181",
+"19181"
+],
+[
+"Darializa Avila Chevalier (WOR)",
+"2243",
+"23951",
+"26194",
+""
+],
+[
+"Blank",
+"2057",
+"9460",
+"11517",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"104",
+"1762",
+"1866",
+""
+],
+[
+"Total Votes by County",
+"30772",
+"150220",
+"180992",
+""
+]
+],
+"CD 14": [
+[
+"Representative in Congress - District 14 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Alexandria Ocasio-Cortez (DEM)",
+"50863",
+"44116",
+"94979",
+"112318"
+],
+[
+"Diamant Hysenaj (REP)",
+"13582",
+"14356",
+"27938",
+"30582"
+],
+[
+"Diamant Hysenaj (CON)",
+"1501",
+"1143",
+"2644",
+""
+],
+[
+"Alexandria Ocasio-Cortez (WOR)",
+"4429",
+"12910",
+"17339",
+""
+],
+[
+"Blank",
+"2124",
+"1783",
+"3907",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"100",
+"212",
+"312",
+""
+],
+[
+"Total Votes by County",
+"72599",
+"74520",
+"147119",
+""
+]
+],
+"CD 15": [
+[
+"Representative in Congress - District 15 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Ritchie Torres (DEM)",
+"98462",
+"98462",
+"98462"
+],
+[
+"Stylo Sapaskis (REP)",
+"13580",
+"13580",
+"13580"
+],
+[
+"Gonzalo Duran (CON)",
+"2175",
+"2175",
+"2175"
+],
+[
+"Andre Easton (PSL)",
+"11380",
+"11380",
+"11380"
+],
+[
+"Jose Vega (STT)",
+"2466",
+"2466",
+"2466"
+],
+[
+"Blank",
+"4833",
+"4833",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"294",
+"294",
+""
+],
+[
+"Total Votes by County",
+"133190",
+"133190",
+""
+]
+],
+"CD 16": [
+[
+"Representative in Congress - District 16 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Part of Westchester County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"George S. Latimer (DEM)",
+"18459",
+"158109",
+"176568",
+"176568"
+],
+[
+"Joseph J. Cinquemani (REP)",
+"1398",
+"54193",
+"55591",
+"55591"
+],
+[
+"Blank",
+"946",
+"7679",
+"8625",
+""
+],
+[
+"Void",
+"",
+"150",
+"150",
+""
+],
+[
+"Scattering",
+"61",
+"673",
+"734",
+""
+],
+[
+"Total Votes by County",
+"20864",
+"220804",
+"241668",
+""
+]
+],
+"SD 10": [
+[
+"State Senator - District 10 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"James Sanders Jr (DEM)",
+"52056",
+"52056",
+"56200"
+],
+[
+"James Sanders Jr (WOR)",
+"4144",
+"4144",
+""
+],
+[
+"Blank",
+"14886",
+"14886",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"691",
+"691",
+""
+],
+[
+"Total Votes by County",
+"71777",
+"71777",
+""
+]
+],
+"SD 11": [
+[
+"State Senator - District 11 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Toby Ann Stavisky (DEM)",
+"0",
+"51156",
+"51156",
+"51156"
+],
+[
+"Pamela H. Michos (REP)",
+"0",
+"24408",
+"24408",
+"26282"
+],
+[
+"Pamela H. Michos (CON)",
+"0",
+"1874",
+"1874",
+""
+],
+[
+"Blank",
+"0",
+"2397",
+"2397",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"0",
+"160",
+"160",
+""
+],
+[
+"Total Votes by County",
+"0",
+"79995",
+"79995",
+""
+]
+],
+"SD 12": [
+[
+"State Senator - District 12 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Aber Kawas (DEM)",
+"2",
+"49487",
+"49489",
+"49489"
+],
+[
+"Han-Khon To (REP)",
+"0",
+"16821",
+"16821",
+"16821"
+],
+[
+"Blank",
+"0",
+"3958",
+"3958",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"0",
+"190",
+"190",
+""
+],
+[
+"Total Votes by County",
+"2",
+"70456",
+"70458",
+""
+]
+],
+"SD 13": [
+[
+"State Senator - District 13 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jessica Gonzalez-Rojas (DEM)",
+"31545",
+"31545",
+"36583"
+],
+[
+"John Patrick Healy (REP)",
+"9508",
+"9508",
+"9508"
+],
+[
+"Jessica Gonzalez-Rojas (WOR)",
+"5038",
+"5038",
+""
+],
+[
+"Blank",
+"1521",
+"1521",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"228",
+"228",
+""
+],
+[
+"Total Votes by County",
+"47840",
+"47840",
+""
+]
+],
+"SD 14": [
+[
+"State Senator - District 14 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Leroy G. Comrie Jr (DEM)",
+"72186",
+"72186",
+"72186"
+],
+[
+"Blank",
+"10684",
+"10684",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"636",
+"636",
+""
+],
+[
+"Total Votes by County",
+"83506",
+"83506",
+""
+]
+],
+"SD 15": [
+[
+"State Senator - District 15 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Joseph P. Addabbo Jr (DEM)",
+"18",
+"43225",
+"43243",
+"43243"
+],
+[
+"Danniel S. Maio (CON)",
+"1",
+"9746",
+"9747",
+"9747"
+],
+[
+"Blank",
+"0",
+"10387",
+"10387",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"0",
+"165",
+"165",
+""
+],
+[
+"Total Votes by County",
+"19",
+"63523",
+"63542",
+""
+]
+],
+"SD 16": [
+[
+"State Senator - District 16 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"John C. Liu (DEM)",
+"34208",
+"34208",
+"39717"
+],
+[
+"John C. Liu (WOR)",
+"5509",
+"5509",
+""
+],
+[
+"Blank",
+"13268",
+"13268",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"686",
+"686",
+""
+],
+[
+"Total Votes by County",
+"53671",
+"53671",
+""
+]
+],
+"SD 17": [
+[
+"State Senator - District 17 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Larry He (DEM)",
+"24312",
+"24312",
+"24312"
+],
+[
+"Steve Chan (REP)",
+"16473",
+"16473",
+"17858"
+],
+[
+"Steve Chan (CON)",
+"1158",
+"1158",
+""
+],
+[
+"Steve Chan (SM)",
+"227",
+"227",
+""
+],
+[
+"Blank",
+"1197",
+"1197",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"88",
+"88",
+""
+],
+[
+"Total Votes by County",
+"43455",
+"43455",
+""
+]
+],
+"SD 18": [
+[
+"State Senator - District 18 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Julia Salazar (DEM)",
+"41772",
+"2568",
+"44340",
+"62112"
+],
+[
+"Julia Salazar (WOR)",
+"16100",
+"1672",
+"17772",
+""
+],
+[
+"Blank",
+"8469",
+"464",
+"8933",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"517",
+"20",
+"537",
+""
+],
+[
+"Total Votes by County",
+"66858",
+"4724",
+"71582",
+""
+]
+],
+"SD 19": [
+[
+"State Senator - District 19 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Roxanne J. Persaud (DEM)",
+"57831",
+"1030",
+"58861",
+"58861"
+],
+[
+"Blank",
+"5251",
+"1826",
+"7077",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"178",
+"46",
+"224",
+""
+],
+[
+"Total Votes by County",
+"63260",
+"2902",
+"66162",
+""
+]
+],
+"SD 20": [
+[
+"State Senator - District 20 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Zellnor Y. Myrie (DEM)",
+"71866",
+"71866",
+"98540"
+],
+[
+"Zellnor Y. Myrie (WOR)",
+"26674",
+"26674",
+""
+],
+[
+"Blank",
+"8814",
+"8814",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"519",
+"519",
+""
+],
+[
+"Total Votes by County",
+"107873",
+"107873",
+""
+]
+],
+"SD 21": [
+[
+"State Senator - District 21 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Kevin S. Parker (DEM)",
+"69125",
+"69125",
+"69125"
+],
+[
+"Ronald Seifert (REP)",
+"12314",
+"12314",
+"13546"
+],
+[
+"Ronald Seifert (CON)",
+"1232",
+"1232",
+""
+],
+[
+"Blank",
+"3456",
+"3456",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"425",
+"425",
+""
+],
+[
+"Total Votes by County",
+"86552",
+"86552",
+""
+]
+],
+"SD 22": [
+[
+"State Senator - District 22 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Sam Sutton (DEM)",
+"39643",
+"39643",
+"39643"
+],
+[
+"Nachman Carl Caller (REP)",
+"19998",
+"19998",
+"21646"
+],
+[
+"Nachman Carl Caller (CON)",
+"1648",
+"1648",
+""
+],
+[
+"Blank",
+"2026",
+"2026",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"255",
+"255",
+""
+],
+[
+"Total Votes by County",
+"63570",
+"63570",
+""
+]
+],
+"SD 23": [
+[
+"State Senator - District 23 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of Richmond County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jessica Scarcella-Spanton (DEM)",
+"12954",
+"26821",
+"39775",
+"41605"
+],
+[
+"Ruslan Shamal (REP)",
+"12217",
+"9308",
+"21525",
+"22740"
+],
+[
+"Ruslan Shamal (CON)",
+"523",
+"692",
+"1215",
+""
+],
+[
+"Jessica Scarcella-Spanton (AS)",
+"599",
+"1231",
+"1830",
+""
+],
+[
+"Blank",
+"1168",
+"763",
+"1931",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"50",
+"76",
+"126",
+""
+],
+[
+"Total Votes by County",
+"27511",
+"38891",
+"66402",
+""
+]
+],
+"SD 24": [
+[
+"State Senator - District 24 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Richmond County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Alexis Rodriguez (DEM)",
+"29495",
+"29495",
+"29495"
+],
+[
+"Andrew J. Lanza (REP)",
+"65460",
+"65460",
+"69837"
+],
+[
+"Andrew J. Lanza (CON)",
+"4377",
+"4377",
+""
+],
+[
+"Blank",
+"1128",
+"1128",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"85",
+"85",
+""
+],
+[
+"Total Votes by County",
+"100545",
+"100545",
+""
+]
+],
+"SD 25": [
+[
+"State Senator - District 25 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jabari Brisport (DEM)",
+"61308",
+"61308",
+"83198"
+],
+[
+"Jabari Brisport (WOR)",
+"21890",
+"21890",
+""
+],
+[
+"Blank",
+"5714",
+"5714",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"467",
+"467",
+""
+],
+[
+"Total Votes by County",
+"89379",
+"89379",
+""
+]
+],
+"SD 26": [
+[
+"State Senator - District 26 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Andrew S. Gounardes (DEM)",
+"63455",
+"0",
+"63455",
+"83909"
+],
+[
+"Tom Stanten (REP)",
+"14968",
+"0",
+"14968",
+"16434"
+],
+[
+"Tom Stanten (CON)",
+"1466",
+"0",
+"1466",
+""
+],
+[
+"Andrew S. Gounardes (WOR)",
+"20453",
+"1",
+"20454",
+""
+],
+[
+"Blank",
+"1962",
+"0",
+"1962",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"179",
+"0",
+"179",
+""
+],
+[
+"Total Votes by County",
+"102483",
+"1",
+"102484",
+""
+]
+],
+"SD 27": [
+[
+"State Senator - District 27 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Grace Lee (DEM)",
+"59350",
+"59350",
+"71099"
+],
+[
+"Jason C. Murillo (REP)",
+"13501",
+"13501",
+"14323"
+],
+[
+"Jason C. Murillo (CON)",
+"822",
+"822",
+""
+],
+[
+"Grace Lee (WOR)",
+"11749",
+"11749",
+""
+],
+[
+"Blank",
+"2362",
+"2362",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"165",
+"165",
+""
+],
+[
+"Total Votes by County",
+"87949",
+"87949",
+""
+]
+],
+"SD 28": [
+[
+"State Senator - District 28 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Liz Krueger (DEM)",
+"78795",
+"78795",
+"78795"
+],
+[
+"Alina Bonsell (REP)",
+"29931",
+"29931",
+"31308"
+],
+[
+"Alina Bonsell (BM)",
+"1377",
+"1377",
+""
+],
+[
+"Blank",
+"2159",
+"2159",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"113",
+"113",
+""
+],
+[
+"Total Votes by County",
+"112375",
+"112375",
+""
+]
+],
+"SD 29": [
+[
+"State Senator - District 29 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jose M. Serrano (DEM)",
+"26673",
+"23335",
+"50008",
+"56702"
+],
+[
+"Jose M. Serrano (WOR)",
+"2572",
+"4122",
+"6694",
+""
+],
+[
+"Blank",
+"3541",
+"4116",
+"7657",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"126",
+"313",
+"439",
+""
+],
+[
+"Total Votes by County",
+"32912",
+"31886",
+"64798",
+""
+]
+],
+"SD 30": [
+[
+"State Senator - District 30 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Cordell Cleare (DEM)",
+"64771",
+"64771",
+"79705"
+],
+[
+"Cordell Cleare (WOR)",
+"14934",
+"14934",
+""
+],
+[
+"Blank",
+"7524",
+"7524",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"419",
+"419",
+""
+],
+[
+"Total Votes by County",
+"87648",
+"87648",
+""
+]
+],
+"SD 31": [
+[
+"State Senator - District 31 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Robert Jackson (DEM)",
+"15375",
+"33771",
+"49146",
+"60516"
+],
+[
+"Robert Jackson (WOR)",
+"1958",
+"9412",
+"11370",
+""
+],
+[
+"Blank",
+"3372",
+"6308",
+"9680",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"91",
+"380",
+"471",
+""
+],
+[
+"Total Votes by County",
+"20796",
+"49871",
+"70667",
+""
+]
+],
+"SD 32": [
+[
+"State Senator - District 32 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Luis R. Sepulveda (DEM)",
+"37237",
+"37237",
+"37237"
+],
+[
+"Blank",
+"6422",
+"6422",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"208",
+"208",
+""
+],
+[
+"Total Votes by County",
+"43867",
+"43867",
+""
+]
+],
+"SD 33": [
+[
+"State Senator - District 33 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"J. Gustavo Rivera (DEM)",
+"41306",
+"41306",
+"46724"
+],
+[
+"J. Gustavo Rivera (WOR)",
+"5418",
+"5418",
+""
+],
+[
+"Blank",
+"8820",
+"8820",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"420",
+"420",
+""
+],
+[
+"Total Votes by County",
+"55964",
+"55964",
+""
+]
+],
+"SD 34": [
+[
+"State Senator - District 34 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Part of Westchester County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Nathalia Fernandez (DEM)",
+"33490",
+"12562",
+"46052",
+"50477"
+],
+[
+"Adrian Romero (CON)",
+"5726",
+"2006",
+"7732",
+"7732"
+],
+[
+"Nathalia Fernandez (WOR)",
+"3357",
+"1068",
+"4425",
+""
+],
+[
+"Blank",
+"6830",
+"2746",
+"9576",
+""
+],
+[
+"Void",
+"",
+"21",
+"21",
+""
+],
+[
+"Scattering",
+"82",
+"16",
+"98",
+""
+],
+[
+"Total Votes by County",
+"49485",
+"18419",
+"67904",
+""
+]
+],
+"SD 36": [
+[
+"State Senator - District 36 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Part of Westchester County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jamaal T. Bailey (DEM)",
+"47410",
+"15593",
+"63003",
+"63003"
+],
+[
+"Grace Marrero (CON)",
+"3172",
+"893",
+"4065",
+"4065"
+],
+[
+"Blank",
+"3358",
+"1488",
+"4846",
+""
+],
+[
+"Void",
+"",
+"17",
+"17",
+""
+],
+[
+"Scattering",
+"66",
+"5",
+"71",
+""
+],
+[
+"Total Votes by County",
+"54006",
+"17996",
+"72002",
+""
+]
+],
+"SD 47": [
+[
+"State Senator - District 47 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Erik D. Bottcher (DEM)",
+"85402",
+"85402",
+"97931"
+],
+[
+"Charlotte Friedman (REP)",
+"17104",
+"17104",
+"17104"
+],
+[
+"Erik D. Bottcher (WOR)",
+"12529",
+"12529",
+""
+],
+[
+"Blank",
+"3024",
+"3024",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"213",
+"213",
+""
+],
+[
+"Total Votes by County",
+"118272",
+"118272",
+""
+]
+],
+"SD 59": [
+[
+"State Senator - District 59 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of New York County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Kristen Gonzalez (DEM)",
+"15610",
+"24429",
+"27604",
+"67643",
+"88015"
+],
+[
+"Kristen Gonzalez (WOR)",
+"6622",
+"4035",
+"9715",
+"20372",
+""
+],
+[
+"Blank",
+"2435",
+"4836",
+"4912",
+"12183",
+""
+],
+[
+"Void",
+"",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"279",
+"441",
+"478",
+"1198",
+""
+],
+[
+"Total Votes by County",
+"24946",
+"33741",
+"42709",
+"101396",
+""
+]
+],
+"AD 23": [
+[
+"Member of Assembly - District 23 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Pesach Osina (DEM)",
+"18116",
+"18116",
+"18695"
+],
+[
+"Thomas P. Sullivan (REP)",
+"15377",
+"15377",
+"16841"
+],
+[
+"Thomas P. Sullivan (CON)",
+"1163",
+"1163",
+""
+],
+[
+"Thomas P. Sullivan (WTP)",
+"301",
+"301",
+""
+],
+[
+"Pesach Osina (CF)",
+"579",
+"579",
+""
+],
+[
+"Blank",
+"721",
+"721",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"49",
+"49",
+""
+],
+[
+"Total Votes by County",
+"36306",
+"36306",
+""
+]
+],
+"AD 24": [
+[
+"Member of Assembly - District 24 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"David I. Weprin (DEM)",
+"19949",
+"19949",
+"19949"
+],
+[
+"Welson Chang (REP)",
+"6063",
+"6063",
+"6243"
+],
+[
+"Welson Chang (QU)",
+"180",
+"180",
+""
+],
+[
+"Blank",
+"1053",
+"1053",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"62",
+"62",
+""
+],
+[
+"Total Votes by County",
+"27307",
+"27307",
+""
+]
+],
+"AD 25": [
+[
+"Member of Assembly - District 25 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Nily D. Rozic (DEM)",
+"16231",
+"16231",
+"16231"
+],
+[
+"Blank",
+"6145",
+"6145",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"358",
+"358",
+""
+],
+[
+"Total Votes by County",
+"22734",
+"22734",
+""
+]
+],
+"AD 26": [
+[
+"Member of Assembly - District 26 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Edward C. Braunstein (DEM)",
+"22572",
+"22572",
+"22572"
+],
+[
+"Robert J. Speranza (REP)",
+"13952",
+"13952",
+"13952"
+],
+[
+"Blank",
+"1061",
+"1061",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"51",
+"51",
+""
+],
+[
+"Total Votes by County",
+"37636",
+"37636",
+""
+]
+],
+"AD 27": [
+[
+"Member of Assembly - District 27 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Sam Berger (DEM)",
+"16676",
+"16676",
+"20616"
+],
+[
+"Sam Berger (CON)",
+"3940",
+"3940",
+""
+],
+[
+"Blank",
+"6395",
+"6395",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"262",
+"262",
+""
+],
+[
+"Total Votes by County",
+"27273",
+"27273",
+""
+]
+],
+"AD 28": [
+[
+"Member of Assembly - District 28 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Andrew D. Hevesi (DEM)",
+"27181",
+"27181",
+"27181"
+],
+[
+"Jonathan Rinaldi (NK)",
+"1733",
+"1733",
+"1733"
+],
+[
+"David J. Kemp (FOI)",
+"1013",
+"1013",
+"1013"
+],
+[
+"Blank",
+"8021",
+"8021",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"440",
+"440",
+""
+],
+[
+"Total Votes by County",
+"38388",
+"38388",
+""
+]
+],
+"AD 29": [
+[
+"Member of Assembly - District 29 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Alicia L. Hyndman (DEM)",
+"29654",
+"29654",
+"30949"
+],
+[
+"Alicia L. Hyndman (WOR)",
+"1295",
+"1295",
+""
+],
+[
+"Blank",
+"2519",
+"2519",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"82",
+"82",
+""
+],
+[
+"Total Votes by County",
+"33550",
+"33550",
+""
+]
+],
+"AD 30": [
+[
+"Member of Assembly - District 30 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Patrick Martinez (DEM)",
+"16044",
+"16044",
+"16044"
+],
+[
+"Brandon P. Castro (REP)",
+"5916",
+"5916",
+"6517"
+],
+[
+"Brandon P. Castro (CON)",
+"376",
+"376",
+""
+],
+[
+"Brandon P. Castro (AC)",
+"131",
+"131",
+""
+],
+[
+"Brandon P. Castro (REF)",
+"94",
+"94",
+""
+],
+[
+"Blank",
+"650",
+"650",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"68",
+"68",
+""
+],
+[
+"Total Votes by County",
+"23279",
+"23279",
+""
+]
+],
+"AD 31": [
+[
+"Member of Assembly - District 31 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Khaleel M. Anderson (DEM)",
+"18863",
+"18863",
+"20143"
+],
+[
+"Khaleel M. Anderson (WOR)",
+"1280",
+"1280",
+""
+],
+[
+"Blank",
+"2494",
+"2494",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"111",
+"111",
+""
+],
+[
+"Total Votes by County",
+"22748",
+"22748",
+""
+]
+],
+"AD 32": [
+[
+"Member of Assembly - District 32 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Nathaniel Hezekiah III (DEM)",
+"24831",
+"24831",
+"24831"
+],
+[
+"Paul Nichols (TA)",
+"448",
+"448",
+"448"
+],
+[
+"Blank",
+"2021",
+"2021",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"67",
+"67",
+""
+],
+[
+"Total Votes by County",
+"27367",
+"27367",
+""
+]
+],
+"AD 33": [
+[
+"Member of Assembly - District 33 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Clyde Vanel (DEM)",
+"29821",
+"29821",
+"29821"
+],
+[
+"Oster Bryan (WOR)",
+"2679",
+"2679",
+"2679"
+],
+[
+"Blank",
+"3839",
+"3839",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"110",
+"110",
+""
+],
+[
+"Total Votes by County",
+"36449",
+"36449",
+""
+]
+],
+"AD 34": [
+[
+"Member of Assembly - District 34 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Brian Romero (DEM)",
+"17258",
+"17258",
+"22379"
+],
+[
+"Brian Romero (WOR)",
+"5121",
+"5121",
+""
+],
+[
+"Blank",
+"5501",
+"5501",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"319",
+"319",
+""
+],
+[
+"Total Votes by County",
+"28199",
+"28199",
+""
+]
+],
+"AD 35": [
+[
+"Member of Assembly - District 35 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Larinda C. Hooks (DEM)",
+"13146",
+"13146",
+"15085"
+],
+[
+"Larinda C. Hooks (WOR)",
+"1939",
+"1939",
+""
+],
+[
+"Blank",
+"4106",
+"4106",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"144",
+"144",
+""
+],
+[
+"Total Votes by County",
+"19335",
+"19335",
+""
+]
+],
+"AD 36": [
+[
+"Member of Assembly - District 36 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Diana C. Moreno (DEM)",
+"24087",
+"24087",
+"33052"
+],
+[
+"Edward Lee (REP)",
+"5809",
+"5809",
+"5809"
+],
+[
+"Diana C. Moreno (WOR)",
+"8965",
+"8965",
+""
+],
+[
+"Blank",
+"1104",
+"1104",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"97",
+"97",
+""
+],
+[
+"Total Votes by County",
+"40062",
+"40062",
+""
+]
+],
+"AD 37": [
+[
+"Member of Assembly - District 37 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Samantha Kattan (DEM)",
+"0",
+"21905",
+"21905",
+"30197"
+],
+[
+"Samantha Kattan (WOR)",
+"0",
+"8292",
+"8292",
+""
+],
+[
+"Blank",
+"0",
+"6017",
+"6017",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"0",
+"428",
+"428",
+""
+],
+[
+"Total Votes by County",
+"0",
+"36642",
+"36642",
+""
+]
+],
+"AD 38": [
+[
+"Member of Assembly - District 38 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"David Orkin (DEM)",
+"13934",
+"13934",
+"17275"
+],
+[
+"Ruben D. Cruz II (REP)",
+"6020",
+"6020",
+"6217"
+],
+[
+"David Orkin (WOR)",
+"3341",
+"3341",
+""
+],
+[
+"Ruben D. Cruz II (QU)",
+"197",
+"197",
+""
+],
+[
+"Blank",
+"734",
+"734",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"42",
+"42",
+""
+],
+[
+"Total Votes by County",
+"24268",
+"24268",
+""
+]
+],
+"AD 39": [
+[
+"Member of Assembly - District 39 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Catalina Cruz (DEM)",
+"13023",
+"13023",
+"15755"
+],
+[
+"Ramses S. Frias (REP)",
+"5202",
+"5202",
+"5344"
+],
+[
+"Catalina Cruz (WOR)",
+"2732",
+"2732",
+""
+],
+[
+"Ramses S. Frias (FOI)",
+"142",
+"142",
+""
+],
+[
+"Blank",
+"693",
+"693",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"94",
+"94",
+""
+],
+[
+"Total Votes by County",
+"21886",
+"21886",
+""
+]
+],
+"AD 40": [
+[
+"Member of Assembly - District 40 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Ron Kim (DEM)",
+"10848",
+"10848",
+"12723"
+],
+[
+"Ron Kim (WOR)",
+"1875",
+"1875",
+""
+],
+[
+"Blank",
+"4766",
+"4766",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"185",
+"185",
+""
+],
+[
+"Total Votes by County",
+"17674",
+"17674",
+""
+]
+],
+"AD 41": [
+[
+"Member of Assembly - District 41 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Kalman Yeger (DEM)",
+"17576",
+"17576",
+"29589"
+],
+[
+"Kalman Yeger (REP)",
+"11215",
+"11215",
+""
+],
+[
+"Kalman Yeger (CON)",
+"798",
+"798",
+""
+],
+[
+"Blank",
+"2090",
+"2090",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"242",
+"242",
+""
+],
+[
+"Total Votes by County",
+"31921",
+"31921",
+""
+]
+],
+"AD 42": [
+[
+"Member of Assembly - District 42 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Rodneyse Bichotte (DEM)",
+"29634",
+"29634",
+"29634"
+],
+[
+"Herman G. Hall (REP)",
+"3295",
+"3295",
+"3295"
+],
+[
+"Blank",
+"2034",
+"2034",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"383",
+"383",
+""
+],
+[
+"Total Votes by County",
+"35346",
+"35346",
+""
+]
+],
+"AD 43": [
+[
+"Member of Assembly - District 43 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Brian-Christopher A. Cunningham (DEM)",
+"28575",
+"28575",
+"37242"
+],
+[
+"Anna Shpilkovskaya (REP)",
+"3610",
+"3610",
+"3610"
+],
+[
+"Brian-Christopher A. Cunningham (WOR)",
+"8667",
+"8667",
+""
+],
+[
+"Blank",
+"1638",
+"1638",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"96",
+"96",
+""
+],
+[
+"Total Votes by County",
+"42586",
+"42586",
+""
+]
+],
+"AD 44": [
+[
+"Member of Assembly - District 44 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Robert C. Carroll (DEM)",
+"30009",
+"30009",
+"44519"
+],
+[
+"Glenn Nocera (REP)",
+"4428",
+"4428",
+"4963"
+],
+[
+"Glenn Nocera (CON)",
+"535",
+"535",
+""
+],
+[
+"Robert C. Carroll (WOR)",
+"14510",
+"14510",
+""
+],
+[
+"Blank",
+"1231",
+"1231",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"115",
+"115",
+""
+],
+[
+"Total Votes by County",
+"50828",
+"50828",
+""
+]
+],
+"AD 45": [
+[
+"Member of Assembly - District 45 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Joey Cohen-Saban (DEM)",
+"14484",
+"14484",
+"15018"
+],
+[
+"Michael Novakhov (REP)",
+"8587",
+"8587",
+"9158"
+],
+[
+"Michael Novakhov (CON)",
+"571",
+"571",
+""
+],
+[
+"Joey Cohen-Saban (FAS)",
+"534",
+"534",
+""
+],
+[
+"Blank",
+"803",
+"803",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"93",
+"93",
+""
+],
+[
+"Total Votes by County",
+"25072",
+"25072",
+""
+]
+],
+"AD 46": [
+[
+"Member of Assembly - District 46 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Chris McCreight (DEM)",
+"15439",
+"15439",
+"17863"
+],
+[
+"Alec Brook-Krasny (REP)",
+"13216",
+"13216",
+"14088"
+],
+[
+"Alec Brook-Krasny (CON)",
+"872",
+"872",
+""
+],
+[
+"Chris McCreight (WOR)",
+"2164",
+"2164",
+""
+],
+[
+"Chris McCreight (AS)",
+"260",
+"260",
+""
+],
+[
+"Blank",
+"1054",
+"1054",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"32",
+"32",
+""
+],
+[
+"Total Votes by County",
+"33037",
+"33037",
+""
+]
+],
+"AD 47": [
+[
+"Member of Assembly - District 47 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"William Colton (DEM)",
+"12448",
+"12448",
+"12448"
+],
+[
+"John J. Ricottone (REP)",
+"6814",
+"6814",
+"7382"
+],
+[
+"John J. Ricottone (CON)",
+"441",
+"441",
+""
+],
+[
+"John J. Ricottone (SM)",
+"127",
+"127",
+""
+],
+[
+"Blank",
+"724",
+"724",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"48",
+"48",
+""
+],
+[
+"Total Votes by County",
+"20602",
+"20602",
+""
+]
+],
+"AD 48": [
+[
+"Member of Assembly - District 48 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Simcha Eichenstein (DEM)",
+"16280",
+"16280",
+"22361"
+],
+[
+"Simcha Eichenstein (CON)",
+"6081",
+"6081",
+""
+],
+[
+"Blank",
+"3121",
+"3121",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"221",
+"221",
+""
+],
+[
+"Total Votes by County",
+"25703",
+"25703",
+""
+]
+],
+"AD 49": [
+[
+"Member of Assembly - District 49 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Joyce Xiaoqiong Xie (DEM)",
+"8241",
+"8241",
+"8241"
+],
+[
+"Lester Chang (REP)",
+"6619",
+"6619",
+"7172"
+],
+[
+"Lester Chang (CON)",
+"553",
+"553",
+""
+],
+[
+"Blank",
+"760",
+"760",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"29",
+"29",
+""
+],
+[
+"Total Votes by County",
+"16202",
+"16202",
+""
+]
+],
+"AD 50": [
+[
+"Member of Assembly - District 50 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Emily Gallagher (DEM)",
+"30559",
+"30559",
+"30559"
+],
+[
+"Blank",
+"8280",
+"8280",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"849",
+"849",
+""
+],
+[
+"Total Votes by County",
+"39688",
+"39688",
+""
+]
+],
+"AD 51": [
+[
+"Member of Assembly - District 51 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Marcela Mitaynes (DEM)",
+"14287",
+"14287",
+"20193"
+],
+[
+"Carla Danielson (REP)",
+"3237",
+"3237",
+"3539"
+],
+[
+"Carla Danielson (CON)",
+"302",
+"302",
+""
+],
+[
+"Marcela Mitaynes (WOR)",
+"5906",
+"5906",
+""
+],
+[
+"Blank",
+"985",
+"985",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"65",
+"65",
+""
+],
+[
+"Total Votes by County",
+"24782",
+"24782",
+""
+]
+],
+"AD 52": [
+[
+"Member of Assembly - District 52 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jo Anne Simon (DEM)",
+"40157",
+"40157",
+"54807"
+],
+[
+"Brett Wynkoop (REP)",
+"3952",
+"3952",
+"4352"
+],
+[
+"Brett Wynkoop (CON)",
+"400",
+"400",
+""
+],
+[
+"Jo Anne Simon (WOR)",
+"14650",
+"14650",
+""
+],
+[
+"Blank",
+"1240",
+"1240",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"128",
+"128",
+""
+],
+[
+"Total Votes by County",
+"60527",
+"60527",
+""
+]
+],
+"AD 53": [
+[
+"Member of Assembly - District 53 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Maritza Davila (DEM)",
+"29344",
+"29344",
+"29344"
+],
+[
+"Blank",
+"5654",
+"5654",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"244",
+"244",
+""
+],
+[
+"Total Votes by County",
+"35242",
+"35242",
+""
+]
+],
+"AD 54": [
+[
+"Member of Assembly - District 54 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Christian Celeste Tate (DEM)",
+"15651",
+"15651",
+"19600"
+],
+[
+"Christian Celeste Tate (WOR)",
+"3949",
+"3949",
+""
+],
+[
+"Blank",
+"2437",
+"2437",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"92",
+"92",
+""
+],
+[
+"Total Votes by County",
+"22129",
+"22129",
+""
+]
+],
+"AD 55": [
+[
+"Member of Assembly - District 55 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Latrice M. Walker (DEM)",
+"21259",
+"21259",
+"23944"
+],
+[
+"Latrice M. Walker (WOR)",
+"2685",
+"2685",
+""
+],
+[
+"Blank",
+"1553",
+"1553",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"78",
+"78",
+""
+],
+[
+"Total Votes by County",
+"25575",
+"25575",
+""
+]
+],
+"AD 56": [
+[
+"Member of Assembly - District 56 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Eon Huntley (DEM)",
+"25387",
+"25387",
+"35145"
+],
+[
+"Eon Huntley (WOR)",
+"9758",
+"9758",
+""
+],
+[
+"Blank",
+"2442",
+"2442",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"666",
+"666",
+""
+],
+[
+"Total Votes by County",
+"38253",
+"38253",
+""
+]
+],
+"AD 57": [
+[
+"Member of Assembly - District 57 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Phara Souffrant Forrest (DEM)",
+"31082",
+"31082",
+"45275"
+],
+[
+"Yolanda Allison (REP)",
+"2079",
+"2079",
+"2079"
+],
+[
+"Phara Souffrant Forrest (WOR)",
+"14193",
+"14193",
+""
+],
+[
+"Blank",
+"1817",
+"1817",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"114",
+"114",
+""
+],
+[
+"Total Votes by County",
+"49285",
+"49285",
+""
+]
+],
+"AD 58": [
+[
+"Member of Assembly - District 58 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Monique Chandler-Waterman (DEM)",
+"27905",
+"27905",
+"29074"
+],
+[
+"Monique Chandler-Waterman (WOR)",
+"1169",
+"1169",
+""
+],
+[
+"Blank",
+"1733",
+"1733",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"57",
+"57",
+""
+],
+[
+"Total Votes by County",
+"30864",
+"30864",
+""
+]
+],
+"AD 59": [
+[
+"Member of Assembly - District 59 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jaime R. Williams (DEM)",
+"23195",
+"23195",
+"26643"
+],
+[
+"Jaime R. Williams (CON)",
+"3448",
+"3448",
+""
+],
+[
+"Jibreel Jalloh (WOR)",
+"2967",
+"2967",
+"2967"
+],
+[
+"Blank",
+"4646",
+"4646",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"112",
+"112",
+""
+],
+[
+"Total Votes by County",
+"34368",
+"34368",
+""
+]
+],
+"AD 60": [
+[
+"Member of Assembly - District 60 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Nikki Lucas (DEM)",
+"23254",
+"23254",
+"23254"
+],
+[
+"Norman H. Ramsay (REP)",
+"1375",
+"1375",
+"1592"
+],
+[
+"Norman H. Ramsay (CON)",
+"217",
+"217",
+""
+],
+[
+"Blank",
+"1067",
+"1067",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"36",
+"36",
+""
+],
+[
+"Total Votes by County",
+"25949",
+"25949",
+""
+]
+],
+"AD 61": [
+[
+"Member of Assembly - District 61 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of New York County Vote Results",
+"Part of Richmond County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Charles D. Fall (DEM)",
+"2",
+"4911",
+"18493",
+"23406",
+"23406"
+],
+[
+"Casey Marie O'Connor-Manasia (REP)",
+"0",
+"1652",
+"7246",
+"8898",
+"8898"
+],
+[
+"Blank",
+"0",
+"250",
+"655",
+"905",
+""
+],
+[
+"Void",
+"",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"0",
+"17",
+"55",
+"72",
+""
+],
+[
+"Total Votes by County",
+"2",
+"6830",
+"26449",
+"33281",
+""
+]
+],
+"AD 62": [
+[
+"Member of Assembly - District 62 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Richmond County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Michael W. Reilly Jr (REP)",
+"34294",
+"34294",
+"37377"
+],
+[
+"Michael W. Reilly Jr (CON)",
+"3083",
+"3083",
+""
+],
+[
+"Blank",
+"7347",
+"7347",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"556",
+"556",
+""
+],
+[
+"Total Votes by County",
+"45280",
+"45280",
+""
+]
+],
+"AD 63": [
+[
+"Member of Assembly - District 63 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Richmond County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Matthew Mobilia (DEM)",
+"17753",
+"17753",
+"17753"
+],
+[
+"Sam T. Pirozzolo (REP)",
+"17516",
+"17516",
+"18832"
+],
+[
+"Sam T. Pirozzolo (CON)",
+"1316",
+"1316",
+""
+],
+[
+"Blank",
+"671",
+"671",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"42",
+"42",
+""
+],
+[
+"Total Votes by County",
+"37298",
+"37298",
+""
+]
+],
+"AD 64": [
+[
+"Member of Assembly - District 64 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Kings County Vote Results",
+"Part of Richmond County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Tim Qorraj (DEM)",
+"4796",
+"10190",
+"14986",
+"14986"
+],
+[
+"Michael Tannousis (REP)",
+"2623",
+"18433",
+"21056",
+"22604"
+],
+[
+"Michael Tannousis (CON)",
+"277",
+"1271",
+"1548",
+""
+],
+[
+"Blank",
+"234",
+"483",
+"717",
+""
+],
+[
+"Void",
+"",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"17",
+"32",
+"49",
+""
+],
+[
+"Total Votes by County",
+"7947",
+"30409",
+"38356",
+""
+]
+],
+"AD 65": [
+[
+"Member of Assembly - District 65 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Illapa Sairitupac (DEM)",
+"23695",
+"23695",
+"23695"
+],
+[
+"Helen Qiu (REP)",
+"7805",
+"7805",
+"7805"
+],
+[
+"Blank",
+"2121",
+"2121",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"101",
+"101",
+""
+],
+[
+"Total Votes by County",
+"33722",
+"33722",
+""
+]
+],
+"AD 66": [
+[
+"Member of Assembly - District 66 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"David Siffert (DEM)",
+"37556",
+"37556",
+"37556"
+],
+[
+"Blank",
+"7694",
+"7694",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"596",
+"596",
+""
+],
+[
+"Total Votes by County",
+"45846",
+"45846",
+""
+]
+],
+"AD 67": [
+[
+"Member of Assembly - District 67 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Linda B. Rosenthal (DEM)",
+"39618",
+"39618",
+"45120"
+],
+[
+"Linda B. Rosenthal (WOR)",
+"5502",
+"5502",
+""
+],
+[
+"Blank",
+"6390",
+"6390",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"669",
+"669",
+""
+],
+[
+"Total Votes by County",
+"52179",
+"52179",
+""
+]
+],
+"AD 68": [
+[
+"Member of Assembly - District 68 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Diana I. Ayala (DEM)",
+"25200",
+"25200",
+"29704"
+],
+[
+"Diana I. Ayala (WOR)",
+"4504",
+"4504",
+""
+],
+[
+"Blank",
+"4510",
+"4510",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"289",
+"289",
+""
+],
+[
+"Total Votes by County",
+"34503",
+"34503",
+""
+]
+],
+"AD 69": [
+[
+"Member of Assembly - District 69 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Eli Northrup (DEM)",
+"36614",
+"36614",
+"44707"
+],
+[
+"Eli Northrup (WOR)",
+"8093",
+"8093",
+""
+],
+[
+"Blank",
+"5833",
+"5833",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"652",
+"652",
+""
+],
+[
+"Total Votes by County",
+"51192",
+"51192",
+""
+]
+],
+"AD 70": [
+[
+"Member of Assembly - District 70 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jordan J.G. Wright (DEM)",
+"35064",
+"35064",
+"35064"
+],
+[
+"Blank",
+"4502",
+"4502",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"416",
+"416",
+""
+],
+[
+"Total Votes by County",
+"39982",
+"39982",
+""
+]
+],
+"AD 71": [
+[
+"Member of Assembly - District 71 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Al Taylor (DEM)",
+"26905",
+"26905",
+"34304"
+],
+[
+"Al Taylor (WOR)",
+"7399",
+"7399",
+""
+],
+[
+"Blank",
+"3767",
+"3767",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"238",
+"238",
+""
+],
+[
+"Total Votes by County",
+"38309",
+"38309",
+""
+]
+],
+"AD 72": [
+[
+"Member of Assembly - District 72 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Manny De Los Santos (DEM)",
+"20828",
+"20828",
+"25673"
+],
+[
+"Manny De Los Santos (WOR)",
+"4845",
+"4845",
+""
+],
+[
+"Blank",
+"3756",
+"3756",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"243",
+"243",
+""
+],
+[
+"Total Votes by County",
+"29672",
+"29672",
+""
+]
+],
+"AD 73": [
+[
+"Member of Assembly - District 73 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Vanessa Aronson (DEM)",
+"35193",
+"35193",
+"38547"
+],
+[
+"Vanessa Aronson (WOR)",
+"3354",
+"3354",
+""
+],
+[
+"Blank",
+"12079",
+"12079",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"785",
+"785",
+""
+],
+[
+"Total Votes by County",
+"51411",
+"51411",
+""
+]
+],
+"AD 74": [
+[
+"Member of Assembly - District 74 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Keith Powers (DEM)",
+"34352",
+"34352",
+"34352"
+],
+[
+"Veronica I. Gonzalez (REP)",
+"6227",
+"6227",
+"6785"
+],
+[
+"Veronica I. Gonzalez (CON)",
+"558",
+"558",
+""
+],
+[
+"Blank",
+"1750",
+"1750",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"93",
+"93",
+""
+],
+[
+"Total Votes by County",
+"42980",
+"42980",
+""
+]
+],
+"AD 75": [
+[
+"Member of Assembly - District 75 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Tony Simone (DEM)",
+"30073",
+"30073",
+"34211"
+],
+[
+"Cristina Fontanelli (REP)",
+"6836",
+"6836",
+"7221"
+],
+[
+"Tony Simone (WOR)",
+"4138",
+"4138",
+""
+],
+[
+"Cristina Fontanelli (SNY)",
+"385",
+"385",
+""
+],
+[
+"Blank",
+"1093",
+"1093",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"93",
+"93",
+""
+],
+[
+"Total Votes by County",
+"42618",
+"42618",
+""
+]
+],
+"AD 76": [
+[
+"Member of Assembly - District 76 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Rebecca A. Seawright (DEM)",
+"35868",
+"35868",
+"40013"
+],
+[
+"Louis Puliafito (REP)",
+"11148",
+"11148",
+"11148"
+],
+[
+"Rebecca A. Seawright (WOR)",
+"4145",
+"4145",
+""
+],
+[
+"Blank",
+"1258",
+"1258",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"80",
+"80",
+""
+],
+[
+"Total Votes by County",
+"52499",
+"52499",
+""
+]
+],
+"AD 77": [
+[
+"Member of Assembly - District 77 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Landon C. Dais (DEM)",
+"16288",
+"16288",
+"16288"
+],
+[
+"Blank",
+"3069",
+"3069",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"91",
+"91",
+""
+],
+[
+"Total Votes by County",
+"19448",
+"19448",
+""
+]
+],
+"AD 78": [
+[
+"Member of Assembly - District 78 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"George A. Alvarez (DEM)",
+"13779",
+"13779",
+"15381"
+],
+[
+"George A. Alvarez (WOR)",
+"1602",
+"1602",
+""
+],
+[
+"Blank",
+"2624",
+"2624",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"99",
+"99",
+""
+],
+[
+"Total Votes by County",
+"18104",
+"18104",
+""
+]
+],
+"AD 79": [
+[
+"Member of Assembly - District 79 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Chantel Jackson (DEM)",
+"16876",
+"16876",
+"16876"
+],
+[
+"Emmanuel A. Findlay Jr (CON)",
+"867",
+"867",
+"867"
+],
+[
+"Blank",
+"2052",
+"2052",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"28",
+"28",
+""
+],
+[
+"Total Votes by County",
+"19823",
+"19823",
+""
+]
+],
+"AD 80": [
+[
+"Member of Assembly - District 80 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"John Zaccaro Jr (DEM)",
+"18295",
+"18295",
+"18295"
+],
+[
+"Denise Smith (CON)",
+"2532",
+"2532",
+"2532"
+],
+[
+"Blank",
+"2858",
+"2858",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"74",
+"74",
+""
+],
+[
+"Total Votes by County",
+"23759",
+"23759",
+""
+]
+],
+"AD 81": [
+[
+"Member of Assembly - District 81 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Jeffrey Dinowitz (DEM)",
+"26913",
+"26913",
+"26913"
+],
+[
+"Blank",
+"5596",
+"5596",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"687",
+"687",
+""
+],
+[
+"Total Votes by County",
+"33196",
+"33196",
+""
+]
+],
+"AD 82": [
+[
+"Member of Assembly - District 82 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Michael R. Benedetto (DEM)",
+"24259",
+"24259",
+"24259"
+],
+[
+"Irene Guanill (REP)",
+"7936",
+"7936",
+"9051"
+],
+[
+"Irene Guanill (CON)",
+"879",
+"879",
+""
+],
+[
+"Irene Guanill (VA)",
+"236",
+"236",
+""
+],
+[
+"Blank",
+"1012",
+"1012",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"47",
+"47",
+""
+],
+[
+"Total Votes by County",
+"34369",
+"34369",
+""
+]
+],
+"AD 83": [
+[
+"Member of Assembly - District 83 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Carl E. Heastie (DEM)",
+"24440",
+"24440",
+"24440"
+],
+[
+"James Washington-Ward (CON)",
+"973",
+"973",
+"973"
+],
+[
+"Blank",
+"1382",
+"1382",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"27",
+"27",
+""
+],
+[
+"Total Votes by County",
+"26822",
+"26822",
+""
+]
+],
+"AD 84": [
+[
+"Member of Assembly - District 84 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Amanda N. Septimo (DEM)",
+"15953",
+"15953",
+"17580"
+],
+[
+"Tyreek Goodman (CON)",
+"1009",
+"1009",
+"1009"
+],
+[
+"Amanda N. Septimo (WOR)",
+"1627",
+"1627",
+""
+],
+[
+"Blank",
+"2215",
+"2215",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"46",
+"46",
+""
+],
+[
+"Total Votes by County",
+"20850",
+"20850",
+""
+]
+],
+"AD 85": [
+[
+"Member of Assembly - District 85 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Emerita Torres (DEM)",
+"16254",
+"16254",
+"17622"
+],
+[
+"Emerita Torres (WOR)",
+"1368",
+"1368",
+""
+],
+[
+"Blank",
+"2589",
+"2589",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"96",
+"96",
+""
+],
+[
+"Total Votes by County",
+"20307",
+"20307",
+""
+]
+],
+"AD 86": [
+[
+"Member of Assembly - District 86 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Yudelka Tapia (DEM)",
+"13793",
+"13793",
+"13793"
+],
+[
+"Maria Diaz (REP)",
+"2247",
+"2247",
+"2247"
+],
+[
+"Shery A. Olivo (CON)",
+"695",
+"695",
+"695"
+],
+[
+"Blank",
+"943",
+"943",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"23",
+"23",
+""
+],
+[
+"Total Votes by County",
+"17701",
+"17701",
+""
+]
+],
+"AD 87": [
+[
+"Member of Assembly - District 87 - General Election - November 3, 2026"
+],
+[
+"Candidate Name (Party)",
+"Part of Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Karines Reyes (DEM)",
+"17654",
+"17654",
+"19090"
+],
+[
+"Zenobia Merced-Bonilla (CON)",
+"1171",
+"1171",
+"1171"
+],
+[
+"Karines Reyes (WOR)",
+"1436",
+"1436",
+""
+],
+[
+"Zakir Choudhury (PF)",
+"633",
+"633",
+"633"
+],
+[
+"Blank",
+"1735",
+"1735",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"22",
+"22",
+""
+],
+[
+"Total Votes by County",
+"22651",
+"22651",
+""
+]
+],
+"JD 1": [
+[
+"Supreme Court Justice - District 1 - General Election - November 3, 2026 Vote for 6",
+"",
+"",
+"",
+""
+],
+[
+"Candidate Name (Party)",
+"New York County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Saliann Scarpulla (DEM)",
+"304587",
+"304587",
+"304587"
+],
+[
+"Kathleen Waterman-Marshall (DEM)",
+"326514",
+"326514",
+"326514"
+],
+[
+"Shlomo S. Hagler (DEM)",
+"315217",
+"315217",
+"315217"
+],
+[
+"Manuel J. Mendez (DEM)",
+"323130",
+"323130",
+"323130"
+],
+[
+"Hasa A. Kingo (DEM)",
+"298544",
+"298544",
+"298544"
+],
+[
+"Christopher Chin (DEM)",
+"328040",
+"328040",
+"328040"
+],
+[
+"Amy S. Taylor (WOR)",
+"98005",
+"98005",
+"98005"
+],
+[
+"Joshua E. Goldfein (WOR)",
+"83969",
+"83969",
+"83969"
+],
+[
+"Sienna M. Fontaine (WOR)",
+"89855",
+"89855",
+"89855"
+],
+[
+"Bob Cohen (WOR)",
+"86721",
+"86721",
+"86721"
+],
+[
+"Jeffrey W. Rizzo (WOR)",
+"79596",
+"79596",
+"79596"
+],
+[
+"Blank",
+"777271",
+"777271",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"19009",
+"19009",
+""
+],
+[
+"Total Votes by County",
+"3130458",
+"3130458",
+""
+]
+],
+"JD 2": [
+[
+"Supreme Court Justice - District 2 - General Election - November 3, 2026 Vote for 4",
+"",
+"",
+"",
+""
+],
+[
+"Candidate Name (Party)",
+"Kings County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Betsey Jean Jacques (DEM)",
+"480335",
+"480335",
+"582035"
+],
+[
+"Hemalee J. Patel (DEM)",
+"443159",
+"443159",
+"527802"
+],
+[
+"Sherveal Mimes (DEM)",
+"438798",
+"438798",
+"535517"
+],
+[
+"Lola Waterman (DEM)",
+"444622",
+"444622",
+"542311"
+],
+[
+"Betsey Jean Jacques (REP)",
+"90886",
+"90886",
+""
+],
+[
+"Hemalee J. Patel (REP)",
+"84643",
+"84643",
+""
+],
+[
+"Sherveal Mimes (REP)",
+"85595",
+"85595",
+""
+],
+[
+"Lola Waterman (REP)",
+"86489",
+"86489",
+""
+],
+[
+"Betsey Jean Jacques (CON)",
+"10814",
+"10814",
+""
+],
+[
+"William D. Spain Jr (CON)",
+"23402",
+"23402",
+"23402"
+],
+[
+"Sherveal Mimes (CON)",
+"11124",
+"11124",
+""
+],
+[
+"Lola Waterman (CON)",
+"11200",
+"11200",
+""
+],
+[
+"Blank",
+"480642",
+"480642",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"11923",
+"11923",
+""
+],
+[
+"Total Votes by County",
+"2703632",
+"2703632",
+""
+]
+],
+"JD 11": [
+[
+"Supreme Court Justice - District 11 - General Election - November 3, 2026 Vote for 3",
+"",
+"",
+"",
+""
+],
+[
+"Candidate Name (Party)",
+"Queens County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Edwin I. Novillo (DEM)",
+"342583",
+"342583",
+"342583"
+],
+[
+"Oma D. Phillips (DEM)",
+"313123",
+"313123",
+"313123"
+],
+[
+"Gail A. Adams (DEM)",
+"333844",
+"333844",
+"333844"
+],
+[
+"David A. Bellon (REP)",
+"127451",
+"127451",
+"127451"
+],
+[
+"Gary Muraca (REP)",
+"130442",
+"130442",
+"130442"
+],
+[
+"Blank",
+"311527",
+"311527",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"4339",
+"4339",
+""
+],
+[
+"Total Votes by County",
+"1563309",
+"1563309",
+""
+]
+],
+"JD 12": [
+[
+"Supreme Court Justice - District 12 - General Election - November 3, 2026 Vote for 1",
+"",
+"",
+"",
+""
+],
+[
+"Candidate Name (Party)",
+"Bronx County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Alvin M. Yearwood (DEM)",
+"209240",
+"209240",
+"209240"
+],
+[
+"Blank",
+"46100",
+"46100",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"1690",
+"1690",
+""
+],
+[
+"Total Votes by County",
+"257030",
+"257030",
+""
+]
+],
+"JD 13": [
+[
+"Supreme Court Justice - District 13 - General Election - November 3, 2026 Vote for 1",
+"",
+"",
+"",
+""
+],
+[
+"Candidate Name (Party)",
+"Richmond County Vote Results",
+"Total Votes by Party",
+"Total Votes by Candidate"
+],
+[
+"Kelvin Richards (DEM)",
+"55372",
+"55372",
+"55372"
+],
+[
+"Michael J. Pinto (REP)",
+"80538",
+"80538",
+"80538"
+],
+[
+"Blank",
+"3415",
+"3415",
+""
+],
+[
+"Void",
+"",
+"0",
+""
+],
+[
+"Scattering",
+"111",
+"111",
+""
+],
+[
+"Total Votes by County",
+"139436",
+"139436",
+""
+]
+]
+}
+}

@@ -14,8 +14,10 @@ python3 pipeline/census_build.py                  # ACS indicators, margins, cro
 python3 pipeline/cvap_build.py                    # official eligible voters (CVAP) by block group -> site/data/cvap.json
 python3 pipeline/results_validate.py              # ED results vs certified recaps (must show zero differences)
 python3 pipeline/rcv_build.py                     # 2025 primary ranked-choice rounds from cast vote records, checked vs certified reports
-python3 pipeline/results_build.py                 # four elections by ED on their own lines -> site/data/results/
+python3 pipeline/results_build.py                 # five elections by ED on their own lines -> site/data/results/
+python3 pipeline/audit_results.py 2026-general   # published file vs BOE files, certified recaps and the State Board's canvass
 python3 pipeline/reps_build.py                    # representatives from official rosters, checked vs winners and OpenStates
+python3 pipeline/reps_next_term.py               # certified Nov 2026 winners and term start dates (retire once the January 2027 rosters are loaded)
 python3 pipeline/polls_parse.py && python3 pipeline/polls_build.py   # Nov 2026 poll sites by ED, geocoded and distance-checked
 python3 pipeline/doors_build.py                   # homes by ED from PLUTO, NYCHA and footprints -> site/data/doors.json
 python3 pipeline/conditions_ref.py                # only when ED lines or PLUTO change: lot -> ED lookup in pipeline/ref/

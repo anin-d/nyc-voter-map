@@ -10,6 +10,7 @@ const money = n => n == null || !isFinite(n) ? '–' : Math.abs(n) >= 1e6 ? '$' 
 const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({1:'st', 2:'nd', 3:'rd'}[n % 10] || 'th'));
 const IN_PREVIEW = !!(window.claude && typeof window.claude.use === 'function');
 const NARROW = () => matchMedia('(max-width:860px)').matches;
+const TODAY = new Date().toLocaleDateString('en-CA', {timeZone:'America/New_York'});
 const longDate = s => new Date(s + 'T12:00:00').toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'});
 const monYr = s => new Date(s + 'T12:00:00').toLocaleDateString('en-US', {month:'short', year:'numeric'});
 
@@ -132,6 +133,12 @@ try {
 } catch (err) {
   $('#loading').textContent = 'The map data didn’t load. Check your connection and reload the page.';
   return;
+}
+// poll sites show until their election is over; set the date when the Board's next lists are loaded
+const POLLS_ON = TODAY <= '2026-11-03';
+// a seat with a new winner switches to that person on the day the term starts, until the official roster is loaded again
+for (const k of ['ad','sd','cd']) for (const [d, r] of Object.entries(REPS[k])) {
+  const n = r.next_term; if (n && n.new && TODAY >= n.starts) REPS[k][d] = {name:n.winner, party:n.party, sworn:n.starts};
 }
 const CI = spec.indicators, CIK = Object.fromEntries(CI.map(c => [c.k, c])), RACE = CI.filter(c => c.race);
 const catItems = cat => cat === 'key' ? KEY_SET.map(k => CIK[k]).filter(Boolean) : CI.filter(c => c.cat === cat);
@@ -298,7 +305,7 @@ function moneyValue(k, lvl, id) {
 
 // ---------- elections ----------
 const ELX = ELIX.elections, ELBY = Object.fromEntries(ELX.map(e => [e.id, e]));
-const ELSHORT = {'2026-primary':'June 2026 primary', '2025-general':'Nov 2025 general', '2025-primary':'June 2025 primary', '2024-general':'Nov 2024 general'};
+const ELSHORT = {'2026-general':'Nov 2026 general', '2026-primary':'June 2026 primary', '2025-general':'Nov 2025 general', '2025-primary':'June 2025 primary', '2024-general':'Nov 2024 general'};
 const LIDX = {cc:0, ad:1, sd:2, cd:3, boro:4};
 const RES = {}, RESF = {};
 const PARTY_COL = {Democratic:'#2e5fae', Republican:'#cc5446', 'Working Families':'#9b4a85', Conservative:'#e09030'};
@@ -440,21 +447,30 @@ function single(E, c, lvl, id) {
 const PIDX = {Democratic:0, Republican:1, Conservative:2, 'Working Families':3};
 function turnoutOK(c, lvl, E = curE()) {
   if (!E || !c) return false;
-  if (E.id !== '2026-primary' && E.id !== '2025-general') return false;
+  if (!E.roll && E.id !== '2026-primary' && E.id !== '2025-general') return false;
   if (E.id === '2025-general' && lvl === 'ed') return false;
   if (useFinal(c)) return false;
   return c.group || c.scope[0] === 'city' || lvl === 'ed' || lvl === c.scope[0];
+}
+// registered voters on the roll closest to the election, when the results file carries one
+function rollOf(E, lvl) {
+  if (!E.roll) return null;
+  E._roll = E._roll || {};
+  if (!E._roll[lvl]) { const m = E._roll[lvl] = new Map(); for (const [ed, n] of Object.entries(E.roll.ed)) { const k = lvl === 'ed' ? +ed : E.eds[ed][LIDX[lvl]]; m.set(k, (m.get(k) || 0) + n); } }
+  return E._roll[lvl];
 }
 function turnoutOf(c, lvl, id, r, E = curE()) {
   if (!r || !turnoutOK(c, lvl, E)) return null;
   const pi = c.party ? PIDX[c.party] : 6;
   if (pi == null) return null;
+  const roll = rollOf(E, lvl);
   let den = 0;
   if (lvl === 'ed') {
     const host = r.host || id;
     const ids = [host, ...Object.entries(E.combined).filter(([, h]) => h === host).map(([m]) => +m)];
-    for (const e of ids) { const v = EDV[e]; if (v) den += v[pi]; }
-  } else { const u = AGG[lvl].get(id); if (!u) return null; den = u.v[pi]; }
+    for (const e of ids) { if (roll) den += roll.get(e) || 0; else { const v = EDV[e]; if (v) den += v[pi]; } }
+  } else if (roll) den = roll.get(id) || 0;
+  else { const u = AGG[lvl].get(id); if (!u) return null; den = u.v[pi]; }
   return den >= 20 ? r.b / den * 100 : null;
 }
 function resValue(lvl, id) {
@@ -525,7 +541,7 @@ function contestGroups(E) {
 // ---------- state and links ----------
 const state = {level:'cc', metric:'dem', status:0, cat:'key', fade:true, lines:new Set(['boro']), polls:new Set(),
   focus:null, cmp:{}, addr:null, cmode:'rate', tab:'overview', lastM:{},
-  res:{e:'2025-general', c:null, v:'lead', a:null, b:null, round:'1'}};
+  res:{e:'2026-general', c:null, v:'lead', a:null, b:null, round:'1'}};
 for (const l of LEVEL_ORDER) state.cmp[l] = [];
 const STATUS_KEYS = ['all','active','inactive'];
 const famOf = m => m === 'r' ? 'elections' : m.startsWith('c:') ? 'residents' : m.startsWith('f:') ? 'field' : m.startsWith('k:') ? 'conditions' : m.startsWith('m:') ? 'money' : 'voters';
@@ -542,7 +558,7 @@ function levelsFor(m) {
   if (h.get('color') && validMetric(h.get('color'))) state.metric = h.get('color');
   const s = STATUS_KEYS.indexOf(h.get('voters')); if (s >= 0) state.status = s;
   if (h.has('lines')) state.lines = new Set(h.get('lines').split(',').filter(k => LINE_KINDS.some(l => l.k === k)));
-  if (h.has('polls')) state.polls = new Set(h.get('polls').split(',').filter(k => k === 'eday' || k === 'early'));
+  if (POLLS_ON && h.has('polls')) state.polls = new Set(h.get('polls').split(',').filter(k => k === 'eday' || k === 'early'));
   if (h.get('rate') === 'count') state.cmode = 'count';
   if (h.get('e') && ELBY[h.get('e')]) state.res.e = h.get('e');
   if (h.get('race')) state.res.c = h.get('race');
@@ -807,8 +823,9 @@ async function setPolls(kind, on) {
 }
 function renderLineToggles() {
   $('#lineToggles').innerHTML = LINE_KINDS.map(l => `<button type="button" class="tog" data-k="${l.k}" aria-pressed="${state.lines.has(l.k)}"><span class="ln" style="${l.css};color:${l.style.color === '#1a1e23' ? 'var(--fg)' : l.style.color}"></span>${l.label}</button>`).join('')
-    + `<button type="button" class="tog" data-p="eday" aria-pressed="${state.polls.has('eday')}"><span class="pt pt-eday"></span>Election Day poll sites</button>`
-    + `<button type="button" class="tog" data-p="early" aria-pressed="${state.polls.has('early')}"><span class="pt pt-early"></span>Early voting sites</button>`;
+    + (!POLLS_ON ? '' : `<button type="button" class="tog" data-p="eday" aria-pressed="${state.polls.has('eday')}"><span class="pt pt-eday"></span>Election Day poll sites</button>`
+    + `<button type="button" class="tog" data-p="early" aria-pressed="${state.polls.has('early')}"><span class="pt pt-early"></span>Early voting sites</button>`);
+  $('#mapExtras summary').textContent = POLLS_ON ? 'Lines and poll sites' : 'District lines';
   $$('#lineToggles [data-k]').forEach(b => b.addEventListener('click', async () => {
     const k = b.dataset.k; state.lines.has(k) ? state.lines.delete(k) : state.lines.add(k);
     b.setAttribute('aria-pressed', state.lines.has(k)); await setLine(k, state.lines.has(k)); renderLabels(); writeHash();
@@ -937,14 +954,14 @@ function unavailText() {
   if (state.level === 'zip') return 'Only political donations are counted by ZIP code.';
   return `This is counted by ${lv.map(l => LEVELS[l].by.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
 }
-const EL_CHIP = {'2024-general':'Nov 2024', '2025-primary':'June 2025', '2025-general':'Nov 2025', '2026-primary':'June 2026'};
+const EL_CHIP = {'2026-general':'Nov 2026', '2024-general':'Nov 2024', '2025-primary':'June 2025', '2025-general':'Nov 2025', '2026-primary':'June 2026'};
 const PARTY_SHORT = {Democratic:'Dem', Republican:'Rep', Conservative:'Con', 'Working Families':'WFP'};
-const raceShort = c => { const t = c.title.replace('President/Vice President', 'President').replace(/^(Democratic|Republican|Conservative|Working Families) Primary: /, ''); return c.party ? `${PARTY_SHORT[c.party] || c.party} ${t.toLowerCase().startsWith('mayor') ? 'mayor' : t}` : t; };
+const raceShort = c => { const t = c.title.replace('President/Vice President', 'President').replace('Governor/Lieutenant Governor', 'Governor').replace(/^(Democratic|Republican|Conservative|Working Families) Primary: /, ''); return c.party ? `${PARTY_SHORT[c.party] || c.party} ${t.toLowerCase().startsWith('mayor') ? 'mayor' : t}` : t; };
 function electionControls() {
   const E = curE(); if (!E) return '<p class="caption">Loading results</p>';
   const c = curC(), opts = candOptions(c), vs = viewsFor(c);
-  const turnoutAny = c && (E.id === '2026-primary' || E.id === '2025-general') && !useFinal(c);
-  let h = `<div class="seg" role="radiogroup" aria-label="What to show">${vs.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === state.res.v}" ${k === 'turnout' && !turnoutAny ? 'disabled title="Turnout needs a voter roll from the same time; shown for the June 2026 primary and the November 2025 general."' : ''}>${l}</button>`).join('')}</div>`;
+  const turnoutAny = c && (E.roll || E.id === '2026-primary' || E.id === '2025-general') && !useFinal(c);
+  let h = `<div class="seg" role="radiogroup" aria-label="What to show">${vs.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === state.res.v}" ${k === 'turnout' && !turnoutAny ? 'disabled title="Turnout needs a voter roll from the same time; shown for both 2026 elections and the November 2025 general."' : ''}>${l}</button>`).join('')}</div>`;
   if (c && c.rcv) h += `<div class="seg" role="radiogroup" aria-label="Ranked-choice round"><button type="button" role="radio" data-r="1" aria-checked="${state.res.round !== 'final'}">First choices</button><button type="button" role="radio" data-r="final" aria-checked="${state.res.round === 'final'}">Final round</button></div>`;
   const sel = (id, val, lab) => `<label class="field-row"><span class="label">${lab}</span><select id="${id}">${opts.map(v => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
   const prop = c && !c.group && prep(c).proposal;
@@ -960,7 +977,7 @@ function electionControls() {
   } else if (c && c.group) h += `<p class="caption">${c.members.length} separate races, each shown in its own district.</p>`;
   const notes = [];
   if (!E.same_lines_as_map && state.level === 'ed') notes.push(`This election used older election district lines (${E.vintage.toUpperCase()}), so the map shows those. Click one to see its result.`);
-  if (state.res.v === 'turnout') notes.push(E.id === '2025-general' ? 'Turnout compares ballots with February 2026 registration, three months after the election.' : `Turnout compares ballots with ${c && c.party ? 'enrolled ' + c.party + 's' : 'registered voters'} in February 2026.`);
+  if (state.res.v === 'turnout') notes.push(E.roll ? `Turnout compares ballots with everyone registered on ${longDate(E.roll.asof)}.` : E.id === '2025-general' ? 'Turnout compares ballots with February 2026 registration, three months after the election.' : `Turnout compares ballots with ${c && c.party ? 'enrolled ' + c.party + 's' : 'registered voters'} in February 2026.`);
   if (notes.length) h += `<p class="note">${notes.map(esc).join(' ')}</p>`;
   h += '<div><button type="button" class="link" id="resDl">Download these results</button></div>';
   return h;
@@ -1059,7 +1076,7 @@ function electionPicks() {
   const top = (contestGroups(E)[0][1] || []).slice(0, 4);
   const raceOpts = contestGroups(E).filter(([, l]) => l.length).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(x => `<option value="${esc(x.id)}" ${x.id === state.res.c ? 'selected' : ''}>${esc(x.title.replace(/^(Democratic|Republican|Conservative|Working Families) Primary: /, '$1: '))}</option>`).join('')}</optgroup>`).join('');
   const n = contestGroups(E).reduce((t, [, l]) => t + l.length, 0);
-  return `<div class="seg seg4" role="radiogroup" aria-label="Election">${ELX.slice().sort((a, b) => a.date.localeCompare(b.date)).map(e => `<button type="button" role="radio" data-el="${e.id}" aria-checked="${e.id === state.res.e}">${esc(EL_CHIP[e.id] || ELSHORT[e.id])}</button>`).join('')}</div>
+  return `<div class="seg seg5" role="radiogroup" aria-label="Election">${ELX.slice().sort((a, b) => a.date.localeCompare(b.date)).map(e => `<button type="button" role="radio" data-el="${e.id}" aria-checked="${e.id === state.res.e}">${esc(EL_CHIP[e.id] || ELSHORT[e.id])}</button>`).join('')}</div>
     <div class="chips" aria-label="Main races">${top.map(x => `<button type="button" class="chip" data-rc="${esc(x.id)}" aria-pressed="${x.id === state.res.c}">${esc(raceShort(x))}</button>`).join('')}</div>
     <select id="raceSel" class="more" aria-label="Every race in this election (${n})">${raceOpts}</select>`;
 }
@@ -1183,7 +1200,7 @@ function renderSheetHead() {
 function welcomeHTML() {
   return `<div class="welcome"><div><h2 class="sheet-title">Look up any place in New York City</h2><p class="caption" style="margin-top:4px">Voters, election results, residents, homes, neighborhood conditions and political money, for every district.</p></div>
     <div class="ways">
-      <div class="way"><span class="ic">1</span><div><b>Search your address</b>Your poll site for November 3, your representatives, and your districts.</div></div>
+      <div class="way"><span class="ic">1</span><div><b>Search your address</b>${POLLS_ON ? 'Your poll site, your representatives and your districts.' : 'Your representatives and every district you live in.'}</div></div>
       <div class="way"><span class="ic">2</span><div><b>Click any place on the map</b>Its profile opens here. Shift-click, or press “+ Compare”, to line places up side by side.</div></div>
       <div class="way"><span class="ic">3</span><div><b>Pick a topic in the card on the left</b>Voters, Elections, People, Homes, Neighborhood or Money, then any measure under it. One click each.</div></div>
     </div>
@@ -1237,7 +1254,12 @@ function repHTML({k, d, r}) {
   const contact = [r.phone ? `<span class="tnum">${esc(r.phone)}</span>` : '', r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '', r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">Website</a>` : ''].filter(Boolean).join('');
   const notes = [];
   if (r.took_office_after_last_general) notes.push(`Took office after the ${k === 'cc' ? '2025' : '2024'} election, which ${esc(r.last_election.winner)} won.`);
-  if (k !== 'cc' && r.next_election === '2026-11-03') notes.push('On the ballot November 3, 2026.');
+  if (r.filled_vacancy) notes.push('Won this seat on November 3, 2026, after it became vacant.');
+  if (r.won_rest_of_term) notes.push(`Won the ${longDate(r.won_rest_of_term)} election for the rest of the term.`);
+  if (r.sworn) notes.push(`New term since ${longDate(r.sworn)}. Contact details will be added when the official roster posts them.`);
+  const nt = r.next_term;
+  if (nt && nt.new) notes.push(`${esc(nt.winner)} won this seat on November 3, 2026, and takes office ${longDate(nt.starts)}.`);
+  else if (nt && !r.filled_vacancy) notes.push('Won a new term on November 3, 2026.');
   return `<div class="rep"><div class="role">${esc(role)}${r.title ? ` · <b>${esc(r.title)}</b>` : ''}</div><div class="name">${esc(r.name)}${r.party ? `<span class="party p-${esc(r.party.slice(0, 3).toLowerCase())}">${esc(r.party)}</span>` : ''}</div>
     ${contact ? `<div class="contact">${contact}</div>` : ''}${r.office ? `<p class="caption">${k === 'cd' ? 'Washington office' : 'District office'}: ${esc(r.office)}</p>` : ''}${notes.length ? `<p class="caption">${notes.join(' ')}</p>` : ''}</div>`;
 }
@@ -1252,7 +1274,7 @@ function siteHTML(s, kind) {
   return `<div class="site"><div class="role">${kind === 'eday' ? `Election Day · Tue Nov 3 · ${esc(POLLS.eday_hours)}` : 'Early voting · Oct 24 to Nov 1'}</div><div class="name">${esc(name)}</div><p class="caption">${esc(addr)}, ${esc(boro)} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr + ', ' + boro + ', NY')}" target="_blank" rel="noopener">Directions</a></p></div>`;
 }
 function pollSection(ed) {
-  if (!POLLS) return '';
+  if (!POLLS || !POLLS_ON) return '';
   const p = POLLS.ed[String(ed)]; if (!p) return '';
   const ad = EDM[ed] && EDM[ed].ad, n = POLLS.new_eds_by_ad[String(ad)];
   return `<div class="sec"><h3>Where to vote</h3>${siteHTML(p[0], 'eday')}${p[1] !== p[0] ? siteHTML(p[1], 'early') : '<p class="caption">Early voting, October 24 to November 1, is at the same site.</p>'}
@@ -1283,7 +1305,7 @@ async function tabHTML(lvl, id, tab) {
       ${lvl !== 'tract' ? `<div class="stat"><span>Election districts</span><b>${fmt(u.eds.length)}</b></div>` : ''}</div></div>
       <p class="caption">Switch between all, active and inactive voters in the card on the map.</p>`;
   }
-  if (tab === 'elections') return `<div class="sec"><h3>Recent races here</h3><div id="racesBox" class="grid1"><p class="caption">Loading four elections</p></div></div>`;
+  if (tab === 'elections') return `<div class="sec"><h3>Recent races here</h3><div id="racesBox" class="grid1"><p class="caption">Loading elections</p></div></div>`;
   if (tab === 'people') {
     if (!ctx || !ctx.c || !(ctx.c[F.pop] > 0)) return '<p class="caption">No census residents counted here.</p>';
     const stat = k => { const i = CIK[k], r = ev(i, ctx), cr = city ? ev(i, city) : null; return `<div class="stat"><span>${esc(i.short || i.label)}</span><b>${fmtC(i, r.x)}${relDot(r.rel)} <small>${r.moe != null ? fmtMoe(i, r.moe) + ' · ' : ''}NYC ${cr ? fmtC(i, cr.x) : '–'}</small></b></div>`; };
@@ -1298,7 +1320,7 @@ async function tabHTML(lvl, id, tab) {
   if (tab === 'homes') {
     const a = doorsOf(lvl, id); if (!a || !(a[DF.units] > 0)) return '<p class="caption">No homes recorded here.</p>';
     const t = a[DF.units];
-    const sites = lvl === 'ed' ? '' : (() => { const s = new Set(u.eds.map(e => POLLS.ed[e] && POLLS.ed[e][0]).filter(x => x != null)); return s.size ? `<div class="sec"><h3>Poll sites</h3><p class="caption">${fmt(s.size)} Election Day poll sites serve this ${lvl === 'tract' ? 'tract' : 'district'}. <button type="button" class="link" data-polls="1">Show them on the map</button></p></div>` : ''; })();
+    const sites = lvl === 'ed' || !POLLS_ON ? '' : (() => { const s = new Set(u.eds.map(e => POLLS.ed[e] && POLLS.ed[e][0]).filter(x => x != null)); return s.size ? `<div class="sec"><h3>Poll sites</h3><p class="caption">${fmt(s.size)} Election Day poll sites serve this ${lvl === 'tract' ? 'tract' : 'district'}. <button type="button" class="link" data-polls="1">Show them on the map</button></p></div>` : ''; })();
     return `<div class="sec"><h3>Homes</h3><div class="tiles">${tile('Homes', fmt(t), `NYC ${fmt(DCITY[DF.units])}`)}${tile('Active voters per 100 homes', t >= 20 ? (v[13] / t * 100).toFixed(0) : '–', `NYC ${(CITY[13] / DCITY[DF.units] * 100).toFixed(0)}`)}${tile('In NYCHA public housing', pf(a[DF.nycha] / t * 100, 0), `NYC ${pf(DCITY[DF.nycha] / DCITY[DF.units] * 100, 0)}`)}${tile('Residential buildings', fmt(a[DF.bldgs]), '')}</div></div>
       <div class="sec"><h3>Building size</h3>${homesBar(a)}<p class="caption">Doors in big buildings often need lobby access; one- and two-family blocks are quick to walk.</p></div>${lvl === 'ed' ? pollSection(id) : sites}`;
   }
@@ -1344,7 +1366,7 @@ function zipHTML(id) {
 }
 async function racesHTML(lvl, id) {
   const parts = [];
-  for (const e of ELX) {
+  for (const e of ELX.slice().reverse()) {
     const E = await loadElection(e.id);
     if (lvl === 'ed' && !E.same_lines_as_map) continue;
     const top = E.contests.filter(c => c.scope[0] === 'city' && !prep(c).proposal).sort((a, b) => b.ballots - a.ballots).slice(0, e.id.endsWith('primary') ? 2 : 1);
@@ -1377,10 +1399,10 @@ function renderAddr() {
     const m = EDM[a.ed];
     const city = (REPS.city || []).filter(c => c.area === 'Citywide' || c.area === m.boro).map(c => `${esc(c.office)}: <b>${esc(c.name)}</b>`).join(' · ');
     el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span class="lab">${esc(a.label)}</span><button type="button" class="link" id="addrX">Clear</button></div>
-      ${POLLS ? pollSection(a.ed) : '<p class="caption">Loading your poll site</p>'}
+      ${POLLS || !POLLS_ON ? pollSection(a.ed) : '<p class="caption">Loading your poll site</p>'}
       <div class="sec"><h3>Your representatives</h3><div class="grid1">${repList('ed', a.ed).map(repHTML).join('')}</div>${city ? `<p class="caption">${city}</p>` : ''}</div>
       <div class="sec"><h3>Your districts</h3><div class="chips">${[['ed', a.ed], ['cc', m.cc], ['ad', m.ad], ['sd', m.sd], ['cd', m.cd], ['tract', a.tract], ['boro', m.boro], ['zip', a.zip]].filter(([, v]) => v != null).map(([k, v]) => `<button type="button" class="chip" data-goto="${k}:${esc(v)}" aria-current="${state.focus && state.focus.lvl === k}">${esc(k === 'boro' ? v : unitName(k, v))}</button>`).join('')}</div></div>
-      <p class="caption">Right on a district line? Confirm at <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>`;
+      <p class="caption">${POLLS_ON ? 'Right on a district line? Confirm at' : 'Right on a district line, or looking for your poll site? Check'} <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>`;
     el.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { const [k, ...v] = b.dataset.goto.split(':'); focusPlace(k, isId(k, v.join(':')), {zoom:true, keepAddr:true}); }));
   }
   $('#addrX').addEventListener('click', () => { state.addr = null; $('#q').value = ''; renderAddr(); renderLabels(); });
@@ -1395,7 +1417,7 @@ async function gotoAddress(label, lat, lng, zip) {
   const id = translateFocus({lvl:'ed', id:ed}, lvl);
   map.flyTo([lat, lng], Math.max(map.getZoom(), 15), {duration:.7});
   if (id != null) await focusPlace(lvl, id, {keepAddr:true}); else { renderSheet(); renderLabels(); }
-  if (NARROW()) toast('Your poll site and representatives are below the map.');
+  if (NARROW()) toast(POLLS_ON ? 'Your poll site and representatives are below the map.' : 'Your representatives are below the map.');
 }
 const ZIP_TO_AREA = {};
 function zipArea(z) {
@@ -1471,7 +1493,7 @@ function renderCompare() {
   })).join(''));
   if (lvl === 'cc' && FUND) group('Council discretionary funding, FY2027', row('Total designated', c => c.ref ? money(Object.values(FUND.cc).reduce((s, x) => s + x.total, 0)) : money(sumOf(c, id => FUND.cc[String(id)] ? FUND.cc[String(id)].total : 0))) + row('Grants', c => c.ref ? '' : fmt(sumOf(c, id => FUND.cc[String(id)] ? FUND.cc[String(id)].n : 0))));
   if (lvl === 'ed') group('Where it sits', ['cc','ad','sd','cd','boro'].map(k => row(k === 'boro' ? 'Borough' : LEVELS[k].short, c => c.combined || c.ref ? '' : esc(EDM[c.id] && EDM[c.id][k] != null ? EDM[c.id][k] : '–'))).join('')
-    + row('Election Day poll site', c => { if (c.combined || c.ref) return ''; const p = POLLS.ed[String(c.id)]; return p && p[0] != null ? esc(POLLS.sites[p[0]][0]) : '–'; }, 'wrap'));
+    + (!POLLS_ON ? '' : row('Election Day poll site', c => { if (c.combined || c.ref) return ''; const p = POLLS.ed[String(c.id)]; return p && p[0] != null ? esc(POLLS.sites[p[0]][0]) : '–'; }, 'wrap')));
   $('#cmpBody').innerHTML = `<div class="tablewrap"><table><thead>${head}</thead>${groups.join('')}</table></div>
     <p class="caption" style="margin-top:10px">Census numbers are split into districts by 2020 Census blocks; ± is the 90% margin of error; <i class="reldot rel-medium"></i> medium and <i class="reldot rel-low"></i> low reliability. Homes: PLUTO 26v2. Conditions: NYC Open Data, per 1,000 residents or homes (2020 Census).</p>`;
   wireGroups();
@@ -1577,8 +1599,8 @@ $('#exEds').addEventListener('click', async () => {
     for (const t of ids) for (const [ed, wp, we] of TPIECES.get(t) || []) { const m = EDM[ed] || {}; rows.push([t, tractCode(t), ed, wp, we, m.cc, m.ad, m.sd, m.cd]); }
     return saveCsv(`nyc_tract_election_district_pieces_${STAMP}.csv`, rows);
   }
-  const rows = [[`picked_${LEVELS[lvl].file}`, 'election_district', 'borough', 'council_district', 'assembly_district', 'senate_district', 'congressional_district', ...COLS21, ...DER_H, ...REP_H('ed'), 'election_day_poll_site', 'election_day_address', 'early_voting_site', 'early_voting_address', ...CEN_H, ...HOME_H, ...COND_H()]];
-  for (const id of ids) for (const ed of AGG[lvl].get(id).eds) { const m = EDM[ed], v = EDV[ed]; rows.push([id, ed, m.boro, m.cc, m.ad, m.sd, m.cd, ...v, ...derived(v), ...repRow('ed', ed), ...pollRow(ed), ...cenRow(unitCtx('ed', ed)), ...homeRow(doorsOf('ed', ed)), ...condRow('ed', ed)]); }
+  const rows = [[`picked_${LEVELS[lvl].file}`, 'election_district', 'borough', 'council_district', 'assembly_district', 'senate_district', 'congressional_district', ...COLS21, ...DER_H, ...REP_H('ed'), ...(POLLS_ON ? ['election_day_poll_site', 'election_day_address', 'early_voting_site', 'early_voting_address'] : []), ...CEN_H, ...HOME_H, ...COND_H()]];
+  for (const id of ids) for (const ed of AGG[lvl].get(id).eds) { const m = EDM[ed], v = EDV[ed]; rows.push([id, ed, m.boro, m.cc, m.ad, m.sd, m.cd, ...v, ...derived(v), ...repRow('ed', ed), ...(POLLS_ON ? pollRow(ed) : []), ...cenRow(unitCtx('ed', ed)), ...homeRow(doorsOf('ed', ed)), ...condRow('ed', ed)]); }
   saveCsv(`nyc_election_districts_in_picked_${LEVELS[lvl].file}_${STAMP}.csv`, rows);
 });
 function downloadResults() {

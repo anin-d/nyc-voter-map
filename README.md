@@ -12,7 +12,7 @@ Live site: https://opennyc.us
 
 **Eligible voters.** The Census Bureau's official citizen voting-age population special tabulation (2020–2024) by block group, split into EDs the same way.
 
-**Election results.** NYC BOE certified results by ED for the November 2024 general, June 2025 primary, November 2025 general and June 2026 primary, each on the ED lines in force that day. Ranked-choice rounds for the 2025 primary come from the BOE's cast vote records.
+**Election results.** NYC BOE certified results by ED for the November 2024 general, June 2025 primary, November 2025 general, June 2026 primary and November 2026 general (certified December 1, 2026), each on the ED lines in force that day. Ranked-choice rounds for the 2025 primary come from the BOE's cast vote records.
 
 **Representatives.** Council, Assembly, Senate and House members from the official rosters, checked against certified winners and OpenStates; vacancies and mid-term changes are flagged.
 
@@ -72,7 +72,7 @@ Source files are not in git. Put them under `raw/`:
 - `raw/census/`: TIGER 2020 blocks for New York, TIGER 2024 SLDU, SLDL and CD119
 - `raw/od_council.geojson`: NYC Open Data council districts (audit only)
 - `raw/cvap/`: Census CVAP special tabulation 2020–2024 (block groups, county and district files)
-- `raw/results/`: BOE ED-level results for each election, 2025 primary cast vote records and RCV reports; `raw/ed_vintages/`: DCP ED releases 24a–26c
+- `raw/results/`: BOE ED-level results for each election, 2025 primary cast vote records and RCV reports; `raw/ed_vintages/`: DCP ED releases 24a to 26d
 - `raw/reps/`, `raw/polls/`: official rosters and BOE poll site lists (downloaded by hand; see each script's docstring)
 - `raw/pluto/`, `raw/footprints/`, `raw/nycha/`: PLUTO 26v2, building footprints, NYCHA developments and Data Book
 - `raw/discretionary/`, `raw/cfb/`, `raw/fec/`, `raw/zip/`: Council funding disclosure, CFB and FEC contributions, MODZCTA areas

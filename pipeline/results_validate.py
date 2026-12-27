@@ -1,4 +1,5 @@
-"""Check ED-level results against the BOE's certified Statement and Return (Recap) files, AD by AD."""
+"""Check ED-level results against the BOE's certified Statement and Return (Recap) files, AD by AD.
+Citywide and crossover recaps list counties instead of ADs, so those are compared county by county."""
 import csv, glob, os, re, sys, pandas as pd
 ROOT = os.environ.get('CITYOPEN_ROOT', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 num = lambda s: int(str(s).replace(',', '') or 0)
@@ -14,9 +15,26 @@ def edlevel():
     for f in glob.glob(f'{ROOT}/raw/results/*/*EDLevel.csv'):
         stem = os.path.basename(f).replace(' EDLevel.csv', '')
         for r in csv.reader(open(f, newline='', encoding='utf-8-sig', errors='replace')):
-            v = r[11:]; rows.append((stem, int(v[0]), int(v[1]), v[3], v[9], num(v[10])))
-    return pd.DataFrame(rows, columns=['stem', 'AD', 'ED', 'Status', 'Unit', 'Tally'])
+            v = r[11:]; rows.append((stem, int(v[0]), int(v[1]), v[2], v[3], v[9], num(v[10])))
+    return pd.DataFrame(rows, columns=['stem', 'AD', 'ED', 'County', 'Status', 'Unit', 'Tally'])
 COUNTERS = ['Public Counter', 'Manually Counted Emergency', 'Absentee / Military', 'Affidavit', 'Federal']
+def by_county(stem, g, r):
+    """scope is a county name on each row, then a 'Total for ...' block"""
+    checks, problems = 0, []
+    cty = g.groupby(['County', 'Unit']).Tally.sum(); allsum = g.groupby('Unit').Tally.sum()
+    cr = r.copy(); cr['who'] = cr.scope.str.replace(r' County$', '', regex=True)
+    if set(cr.who) & set(g.County) != set(g.County): problems.append((stem, 'counties missing from recap', sorted(set(g.County) - set(cr.who)), sorted(set(cr.who))[:6]))
+    for who, rr in cr.groupby('who'):
+        if who in set(g.County): ours = cty[who]
+        elif who.startswith('Total for'): ours = allsum
+        else: problems.append((stem, 'unknown recap row', who)); continue
+        for unit, t in rr[~rr.unit.str.contains('Write-In')].groupby('unit').t.sum().items():
+            checks += 1
+            if ours.get(unit, 0) != t: problems.append((stem, who, unit, int(ours.get(unit, 0)), int(t)))
+        wi = rr[rr.unit.str.contains('Write-In')].t.sum(); checks += 1
+        if wi != ours.get('Scattered', 0): problems.append((stem, who, 'Scattered vs write-ins', int(ours.get('Scattered', 0)), int(wi)))
+    return checks, problems
+
 def validate():
     rc, E = recaps(), edlevel()
     problems, checks = [], 0
@@ -24,7 +42,8 @@ def validate():
         r = rc[rc.stem == stem]
         if r.empty: problems.append((stem, 'no certified recap')); continue
         adr = r[r.scope.str.match(r'^Assembly District \d+$')].copy()
-        if adr.empty: problems.append((stem, 'recap has no AD breakdown')); continue
+        if adr.empty:
+            n, p = by_county(stem, g, r); checks += n; problems += p; continue
         adr['AD'] = adr.scope.str.extract(r'(\d+)')[0].astype(int)
         edsum = g.groupby(['AD', 'Unit']).Tally.sum()
         for (ad, unit), t in adr.groupby(['AD', 'unit']).t.sum().items():
@@ -43,5 +62,5 @@ def validate():
     return checks, problems, len(E.stem.unique())
 if __name__ == '__main__':
     checks, problems, n = validate()
-    print(f'{n} contest files, {checks:,} AD-level comparisons, {len(problems)} problems')
+    print(f'{n} contest files, {checks:,} AD and county comparisons, {len(problems)} problems')
     for p in problems[:30]: print(p)

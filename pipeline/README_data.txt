@@ -56,8 +56,8 @@ DISTRICTS THAT CROSS THE CITY LINE (NYC part only)
   State Senate 34 (80.7% of residents in NYC), State Senate 36 (76.8%), Congress 3 (24.0%), Congress 16 (9.2%).
 
 ELECTION RESULTS (certified, NYC Board of Elections)
-  results_contests.csv                One row per contest in the Nov 2024 general, June 2025 primary, Nov 2025 general and June 2026 primary.
-                                      ed_lines = the ED line release in force at that election (24c, 25b, 25c, 26b). ED numbers are
+  results_contests.csv                One row per contest in the Nov 2024 general, June 2025 primary, Nov 2025 general, June 2026 primary and Nov 2026 general.
+                                      ed_lines = the ED line release in force at that election (24c, 25b, 25c, 26b, 26c). ED numbers are
                                       reused when lines change, so an ED number means that election's ED.
   results_<election>_by_ed.csv        Votes by ED and ballot line. ballot_line "__ballots__" is ballots cast in the ED for the contest.
                                       A candidate on several lines (Democratic and Working Families, say) has one row per line;
@@ -70,7 +70,8 @@ POLL SITES AND REPRESENTATIVES
   poll_sites_by_ed.csv                November 3, 2026: Election Day site (kind = eday) and early voting site (kind = early) for every ED,
                                       with coordinates and the distance from the ED.
   representatives.csv                 Council, Assembly, Senate and Congress members by district, with office contacts, plus citywide
-                                      and borough officials elected in 2025.
+                                      and borough officials elected in 2025. elected_nov_2026 is the certified winner of the term that
+                                      starts on new_term_starts.
 
 ELIGIBLE VOTERS
   eligible_voters_by_<level>.csv      Citizens 18 and over (Census CVAP special tabulation, 2020-2024) split into EDs by 2020 blocks,
