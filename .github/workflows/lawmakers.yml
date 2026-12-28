@@ -1,4 +1,5 @@
-# Every night: what the City Council, State Assembly and State Senate did, from their official APIs.
+# Every night: what the City Council, State Assembly and State Senate did, from their official APIs,
+# plus who sits on and leads every committee (House of Representatives too), and Council term limits.
 # Needs two secrets in the GitHub environment named LEGISTAR_TOKEN: LEGISTAR_TOKEN (council.nyc.gov/legislation/api) and OPENLEG_KEY (legislation.nysenate.gov).
 # Results go to the live-data branch, which holds one commit that is replaced each night. No site deploy is needed.
 name: Refresh bills and votes
@@ -7,7 +8,7 @@ on:
     - cron: '41 8 * * *'   # 08:41 UTC, before 5 a.m. in New York
   workflow_dispatch:
   push:
-    paths: ['pipeline/laws_sync.py', '.github/workflows/lawmakers.yml']
+    paths: ['pipeline/laws_sync.py', 'pipeline/roles_sync.py', 'pipeline/ref/leadership.json', '.github/workflows/lawmakers.yml']
 permissions:
   contents: write
 concurrency:
@@ -41,6 +42,14 @@ jobs:
         run: |
           if [ -z "$LEGISTAR_TOKEN$OPENLEG_KEY" ]; then echo "::error::Add LEGISTAR_TOKEN and OPENLEG_KEY under Settings, Secrets and variables, Actions"; exit 1; fi
           python pipeline/laws_sync.py live/laws
+      - name: Committees, chairs, titles and term limits
+        if: ${{ !cancelled() }}
+        env:
+          LEGISTAR_TOKEN: ${{ secrets.LEGISTAR_TOKEN }}
+          OPENLEG_KEY: ${{ secrets.OPENLEG_KEY }}
+        run: |
+          pip install -q pyyaml
+          python pipeline/roles_sync.py live/laws
       - name: Publish
         if: ${{ !cancelled() }}   # publish whichever of the two answered
         run: |

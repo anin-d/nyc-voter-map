@@ -5,6 +5,7 @@ import glob, json, re, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from os.path import abspath, dirname
 R = dirname(dirname(abspath(__file__))); B = {b['ID']: b for b in (json.load(open(f)) for f in glob.glob(sys.argv[1] + '/introduction/2026/*.json'))}
+OR = sorted((o for f in glob.glob(f'{sys.argv[1]}/people/*.json') for o in json.load(open(f)).get('OfficeRecords') or []), key=lambda o: o['ID'])
 EV = {e['ID']: e for y in ('2026', '2027') for e in (json.load(open(f)) for f in glob.glob(f'{sys.argv[1]}/events/{y}/*.json'))}
 H = {h['ID']: h for b in B.values() for h in b['History']}; calls = {}
 def matter(b): return {'MatterId': b['ID'], 'MatterFile': b['File'], 'MatterName': b['Name'], 'MatterTitle': b['Title'], 'MatterTypeName': 'Introduction', 'MatterStatusName': b['StatusName'], 'MatterBodyName': b['BodyName'], 'MatterVersion': b['Version'], 'MatterLastModifiedUtc': b['LastModified'],
@@ -36,6 +37,10 @@ class X(BaseHTTPRequestHandler):
             since = re.search(r"IntroDate ge datetime'([\d-]+)'", q['$filter'])[1]; L = sorted((matter(b) for b in B.values() if b['IntroDate'][:10] >= since), key=lambda m: m['MatterId']); a = int(q['$skip']); d = L[a:a + min(1000, int(q['$top']))]
         elif m := re.fullmatch(r'/nyc/matters/(\d+)/sponsors', p): d = sponsors(B[int(m[1])])
         elif m := re.fullmatch(r'/nyc/matters/(\d+)/histories', p): d = [{'MatterHistoryId': h['ID'], 'MatterHistoryActionId': h['ActionID'], 'MatterHistoryActionName': h['Action'], 'MatterHistoryActionBodyName': h['BodyName'], 'MatterHistoryActionDate': h['Date'], 'MatterHistoryPassedFlagName': h.get('PassedFlagName')} for h in B[int(m[1])]['History']]
+        elif p == '/nyc/bodies': d = [{'BodyId': i, 'BodyName': n, 'BodyActiveFlag': 1} for i, n in sorted({(o['BodyID'], o['BodyName']) for o in OR})][int(q.get('$skip', 0)):][:1000]
+        elif p == '/nyc/officerecords':
+            f = q['$filter']; m = re.search(r"EndDate ge datetime'([\d-]+)'", f); b = re.search(r'BodyId eq (\d+)', f)
+            d = [{'OfficeRecordId': o['ID'], 'OfficeRecordPersonId': o['PersonID'], 'OfficeRecordFullName': o['FullName'], 'OfficeRecordBodyId': o['BodyID'], 'OfficeRecordBodyName': o['BodyName'], 'OfficeRecordTitle': o['Title'], 'OfficeRecordStartDate': o['Start'], 'OfficeRecordEndDate': o.get('End') or '2099-01-01'} for o in OR if (not m or (o.get('End') or '9')[:10] >= m[1] and o['Start'][:10] <= m[1]) and (not b or o['BodyID'] == int(b[1]))][int(q.get('$skip', 0)):][:1000]
         elif p == '/nyc/events': d = [{'EventId': e['ID'], 'EventBodyName': e['BodyName'], 'EventDate': e['Date'][:10] + 'T00:00:00', 'EventTime': f"{int(e['Date'][11:13]) % 12 or 12}:{e['Date'][14:16]} {'PM' if int(e['Date'][11:13]) > 11 else 'AM'}", 'EventLocation': e.get('Location'), 'EventAgendaStatusName': e['AgendaStatusName'], 'EventComment': e.get('Comment'), 'EventInSiteURL': e.get('InSiteURL')} for e in EV.values() if e['Date'][:10] >= re.search(r"ge datetime'([\d-]+)'", q['$filter'])[1]]
         elif m := re.fullmatch(r'/nyc/events/(\d+)/eventitems', p): d = [{'EventItemId': x['ID'], 'EventItemTitle': x.get('Title'), 'EventItemMatterFile': x.get('MatterFile'), 'EventItemMatterName': x.get('MatterName'), 'EventItemMatterType': x.get('MatterType')} for x in EV[int(m[1])].get('Items') or []]
         elif m := re.fullmatch(r'/nyc/eventitems/(\d+)/votes', p): d = [{'VotePersonName': v['FullName'], 'VotePersonId': v['ID'], 'VoteValueName': v['Vote']} for v in H[int(m[1])].get('Votes') or []]
