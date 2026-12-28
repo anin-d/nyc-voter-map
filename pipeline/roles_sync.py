@@ -1,7 +1,7 @@
 """Who sits on which committee, who leads what, and when each member can last run. Runs every night after laws_sync.py.
 
 City Council     Legistar API office records (committees, titles, and every past term, which the term limit is worked out from)
-State Assembly   each member's own committee page on nyassembly.gov
+State Assembly   each member's own committee page on nyassembly.gov, and nyassembly.gov/comm for subcommittee and task force chairs
 State Senate     Open Legislation API, /committees
 U.S. House       github.com/unitedstates/congress-legislators, the public domain file built from the Clerk's lists
 Leadership titles no API carries, each with its source: pipeline/ref/leadership.json
@@ -92,8 +92,22 @@ def assembly(today):
         time.sleep(.3); L = [tidy(html.unescape(x)) for x in re.findall(r'<strong>(.*?)</strong>\s*<a class="comm-mem-link"', h, re.S)]; com, cau = [], []
         for x in L:
             role, _, b = x.partition(','); b = tidy(b); role = role.strip()
-            (com if b.startswith('Committee on ') or 'Commission' in b else cau).append([short(b), {'Chair': 'Chair', 'Co-Chair': 'Co-chair', 'Member': 'Member'}.get(role, role)])
-        if L: out[d] = {'name': name, 'com': sorted(com, key=lambda x: (x[1] == 'Member', x[0])), 'cau': sorted(cau)}
+            (com if re.match('Committee on |Subcommittee on ', b) or 'Commission' in b else cau).append([b if b.startswith('Subcommittee on ') else short(b), {'Chair': 'Chair', 'Co-Chair': 'Co-chair', 'Member': 'Member'}.get(role, role)])
+        if L: out[d] = {'name': name, 'com': com, 'cau': cau}
+    # subcommittees and task forces are only on the Assembly's own list of chairs
+    h = page(f'{NYASM}/comm/'); w = lambda t: ' '.join(plain(re.sub(r'Task Force( on)?|Subcommittee on', '', t.replace('&', 'and')))); kind = ''; found = 0
+    for m in re.finditer(r'<h\d[^>]*>(.*?)</h\d>|class="comm-title">\s*<a[^>]*>(.*?)</a>(.*?)(?=class="comm-title"|<h\d|$)', h, re.S):
+        if m[1]: kind = tidy(html.unescape(re.sub(r'<[^>]+>', '', m[1]))); continue
+        c = re.search(r'<strong>(Chair|Co-Chair)</strong>.*?<a[^>]*>(.*?)</a>', m[3], re.S); b = tidy(html.unescape(m[2]))
+        if not c or kind not in ('Subcommittees', 'Task Forces and Other Entities'): continue
+        who = tidy(html.unescape(c[2])); role = c[1].replace('-C', '-c'); found += 1
+        for x in out.values():
+            if not same(who, x['name']): continue
+            L = x['com' if kind == 'Subcommittees' else 'cau']; y = next((y for y in L if w(y[0]) == w(b)), None)
+            if y: y[1] = role
+            else: L.append([f'Subcommittee on {b}' if L is x['com'] else b if re.search('Task Force|Caucus', b) else f'Task Force on {b}', role])
+    if not found: print('::warning::no subcommittee chairs on the Assembly list, its page may have changed')
+    for x in out.values(): x['com'].sort(key=lambda x: (x[1] == 'Member', x[0])); x['cau'].sort(key=lambda x: (x[1] == 'Member', x[0]))
     return out
 def senate(today):
     y = int(today[:4]); s = y - (y % 2 == 0); R = get(OL, f'/committees/{s}/senate', {'full': 'true', 'limit': 1000}, {'key': secret('OPENLEG_KEY')})['result']['items']; out = {}
@@ -103,7 +117,7 @@ def senate(today):
             if d not in REPS['sd']: continue
             name, _ = holder('sd', d, today)
             if not same(m['fullName'], name): print(f"Senate {d}: the list says {m['fullName']}, the site says {name}"); continue
-            out.setdefault(d, {'name': name, 'com': [], 'cau': []})['com'].append([c['name'], {'CHAIR_PERSON': 'Chair', 'VICE_CHAIR': 'Vice chair', 'RANK_MEMBER': 'Ranking member'}.get(m['title'], 'Member')])
+            out.setdefault(d, {'name': name, 'com': [], 'cau': []})['com'].append([re.sub(r' (And|Of|The) ', lambda m: m[0].lower(), c['name']), {'CHAIR_PERSON': 'Chair', 'VICE_CHAIR': 'Vice chair', 'RANK_MEMBER': 'Ranking member'}.get(m['title'], 'Member')])
     for x in out.values(): x['com'].sort(key=lambda x: (x[1] == 'Member', x[0]))
     return out
 def house(today):
@@ -147,5 +161,6 @@ def main():
             print(f"{lvl}: {len(x)} of {seats} seats, {sum(len(v['com']) for v in x.values())} committee seats, {sum(r in ('Chair', 'Co-chair') for v in x.values() for _, r in v['com'])} chairs, {sum(bool(v.get('title')) for v in x.values())} titles")
         except SystemExit as e: new[lvl] = old.get(lvl, {}); print(f'::warning::{lvl} committees not updated, keeping the last list. {e}')
         except Exception as e: new[lvl] = old.get(lvl, {}); print(f'::warning::{lvl} committees not updated, keeping the last list. {type(e).__name__}')
+    new['city'] = {k: v for k, v in LEAD['city'].items() if k != 'note'}
     json.dump(new, open(p + '.new', 'w'), separators=(',', ':'), ensure_ascii=False); os.replace(p + '.new', p)
 if __name__ == '__main__': main()

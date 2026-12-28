@@ -31,7 +31,7 @@ with sync_playwright() as p:
     for c in cbs:
         go(f'view=cb&place=cb:{c}', '.plain'); t = pg.inner_text('.plain'); v = reg('cb', int(c)); m = re.search(r'About ([\d,]+) people are registered', t)
         ok(bool(m) and abs(num(m[1]) - v) <= 501, f'cb {c}: about {m and m[1]} registered, files say {v:,.0f}', True)
-        pg.click('#sheetTabs [data-tab=conditions]'); pg.wait_for_selector('.cmpbar'); x = num(pg.inner_text('.cmpbar small').split(' in ')[0]); ok(abs(x - CO['cb'][c][K['311_total']]) <= 1, f'cb {c}: {x:,.0f} 311 requests, file says {CO["cb"][c][K["311_total"]]}', True)
+        pg.click('[data-tab=conditions]:visible'); pg.wait_for_selector('.cmpbar'); x = num(pg.inner_text('.cmpbar small').split(' in ')[0]); ok(abs(x - CO['cb'][c][K['311_total']]) <= 1, f'cb {c}: {x:,.0f} 311 requests, file says {CO["cb"][c][K["311_total"]]}', True)
     print('  community districts opened:', len(cbs))
     # 2. sentences and voting history, a sample of every kind of district
     for lvl in ('cc', 'ad', 'sd', 'cd', 'boro'):
@@ -39,7 +39,7 @@ with sync_playwright() as p:
         for d in random.sample(ids, min(6, len(ids))):
             go(f'view={lvl}&place={lvl}:{quote(d)}', '.plain'); t = pg.inner_text('.plain'); r = H['rows'][lvl][d][3]; m = re.search(r'([\d,]+) people are registered', t); ok(bool(m) and num(m[1]) == reg(lvl, d), f'{lvl} {d}: registered', True)
             m = re.search(r'([\d,]+) people voted, (\d+)% of everyone registered\. .*? got (\d+)%', t); ok(bool(m) and num(m[1]) == r[0] and num(m[2]) == jr(r[0] / r[2] * 100) and num(m[3]) == jr(max(r[3:]) / r[1] * 100), f'{lvl} {d}: November 2026 sentence', True)
-            pg.click('#sheetTabs [data-tab=elections]'); pg.wait_for_selector('.hist'); got = [num(x) for x in pg.locator('.hist').first.locator('.hc b').all_inner_texts()]; ok(got == [jr(x / r[1] * 100) for x in sorted(r[3:], reverse=True) if x / r[1] >= .01], f'{lvl} {d}: governor card {got}', True)
+            pg.click('[data-tab=elections]:visible'); pg.wait_for_selector('.hist'); got = [num(x) for x in pg.locator('.hist').first.locator('.hc b').all_inner_texts()]; ok(got == [jr(x / r[1] * 100) for x in sorted(r[3:], reverse=True) if x / r[1] >= .01], f'{lvl} {d}: governor card {got}', True)
     # 3. change between two elections, every council district
     go('view=cc&color=r&e=2026-general&race=governor-lieutenant-governor-nyc&show=change&a=' + quote('Kathy C. Hochul / Adrienne E. Adams') + '&place=cc:1', '.spot'); w = 0
     for d in range(1, 52):
@@ -59,11 +59,11 @@ with sync_playwright() as p:
     rows = open(dl.value.path(), encoding='utf-8-sig').read().strip().split('\n'); ok(len(rows) == len(ids) + 1, f'the downloaded list has {len(rows) - 1} rows')
     pg.locator('[data-fid]').first.click(); pg.wait_for_selector('#findBack'); pg.click('#findBack'); pg.wait_for_selector('.fres'); ok(True, 'a place opens from the list and goes back to it'); pg.click('#fClose'); pg.wait_for_selector('.welcome'); ok('find=' not in pg.url, 'closing the finder clears the link')
     # 5. campaign plan
-    go('view=cc&place=cc:28', '.plain'); pg.click('#sheetTabs [data-tab=elections]'); pg.wait_for_selector('#planBox'); pg.click('#planBox summary'); bal = H['rows']['cc']['28'][2][0]; homes = sum(DO['ed'][e][0] for e, m in M.items() if m[0] == 28 and e in DO['ed']); o = [num(x) for x in pg.locator('#plOut b').all_inner_texts()]
+    go('view=cc&place=cc:28', '.plain'); pg.click('[data-tab=elections]:visible'); pg.wait_for_selector('#planBox'); pg.click('#planBox summary'); bal = H['rows']['cc']['28'][2][0]; homes = sum(DO['ed'][e][0] for e, m in M.items() if m[0] == 28 and e in DO['ed']); o = [num(x) for x in pg.locator('#plOut b').all_inner_texts()]
     ok(o == [bal // 2 + 1, math.ceil(bal * .52 - 1e-9), jr(homes), math.ceil(homes / 15)], f'plan for Council 28, turnout like November 2025: {o}'); pg.fill('#plB', '10001'); pg.fill('#plS', '50'); o = [num(x) for x in pg.locator('#plOut b').all_inner_texts()]; ok(o[:2] == [5001, 5001], f'10,001 ballots: {o[:2]}'); pg.fill('#plB', ''); ok('Fill in' in pg.inner_text('#plOut'), 'an empty box asks for a number')
     # 6. 311 over time
     for key, q in (('cc-28', 'cc:28'), ('cb-412', 'cb:412'), ('ad-29', 'ad:29'), ('sd-14', 'sd:14'), ('cd-5', 'cd:5'), ('boro-4', 'boro:Queens')):
-        T = J(f'data/trends/{key}.json'); go(f'view={q.split(":")[0]}&place={q}', '.plain'); pg.click('#sheetTabs [data-tab=conditions]'); pg.wait_for_selector('.trend'); ok(num(pg.inner_text('.trsum b')) == sum(T['n'][-12:]) and f"{sum(T['n'][-24:-12]):,}" in pg.inner_text('.trsum'), f'{key}: {pg.inner_text(".trsum")}')
+        T = J(f'data/trends/{key}.json'); go(f'view={q.split(":")[0]}&place={q}', '.plain'); pg.click('[data-tab=conditions]:visible'); pg.wait_for_selector('.trend'); ok(num(pg.inner_text('.trsum b')) == sum(T['n'][-12:]) and f"{sum(T['n'][-24:-12]):,}" in pg.inner_text('.trsum'), f'{key}: {pg.inner_text(".trsum")}')
         pg.select_option('#trPick', 'noise'); ok(num(pg.inner_text('.trsum b')) == sum(T['cat']['noise'][-12:]), f'{key}: noise', True); ok(all(sum(x) <= t for *x, t in zip(*T['cat'].values(), T['n'])), f'{key}: kinds never add up to more than all', True)
         if pg.locator('.mv').count(): name = pg.locator('.mv').first.get_attribute('data-ty'); pg.locator('.mv').first.click(); ok(num(pg.inner_text('.trsum b')) == next(x for x in T['types'] if x[0] == name)[1], f'{key}: {name}', True)
     if SH: pg.screenshot(path=f'{SH}/trend.png')

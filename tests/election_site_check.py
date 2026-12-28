@@ -15,7 +15,9 @@ with sync_playwright() as p:
         cx = b.new_context(viewport={'width': w, 'height': h}, color_scheme='dark' if dark else 'light', accept_downloads=True); pg = cx.new_page()
         pg.clock.set_fixed_time(date); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ERR_' not in m.text and 'Failed to load' not in m.text else None)
         return pg
-    def go(pg, h=''): pg.goto('about:blank'); pg.goto(U + h); pg.wait_for_selector('#loading', state='detached', timeout=60000); pg.wait_for_timeout(900)
+    def go(pg, h=''): pg.goto('about:blank'); pg.goto(U + h); pg.wait_for_selector('#loading', state='detached', timeout=60000); pg.wait_for_timeout(900); more(pg)
+    def more(pg):
+        if pg.get_attribute('#mapMore', 'aria-expanded') != 'true': pg.click('#mapMore')   # every map choice sits behind this one button
     def shot(pg, name): SHOT and pg.screenshot(path=f'{SHOT}/{name}.png')
     pg = page(); go(pg); t = pg.inner_text('body')
     ok('November 3' not in t, 'welcome screen has no upcoming election text'); shot(pg, 'welcome')
@@ -45,8 +47,8 @@ with sync_playwright() as p:
         if f'{c["ballots"]:,} ballots' not in s or f'{top["votes"] / tot * 100:.1f}%' not in s: miss.append((lvl, d))
         r = R[lvl][str(d)]
         if r['name'] not in s: miss.append((lvl, d, 'rep'))
-        if r.get('next_term', {}).get('new') and f'{r["next_term"]["winner"]} won this seat on November 3, 2026, and takes office January' not in s: miss.append((lvl, d, 'winner note'))
-        if r.get('role_2027') and r['role_2027'] not in s: miss.append((lvl, d, '2027 role'))
+        if r.get('next_term', {}).get('new') and f'{r["next_term"]["winner"]} won this seat and takes office January' not in s: miss.append((lvl, d, 'winner note'))
+        if r.get('role_2027') and r['role_2027'] not in s and not re.search(r'Chairs [^\n]*' + re.escape(re.sub('^Chair, Committee on ', '', r['role_2027']).split()[0]) + r'|^Speaker', s, re.M): miss.append((lvl, d, '2027 role'))
         if 'On the ballot' in s or 'Vacant' in s: miss.append((lvl, d, 'old text'))
         if (lvl, d) in (('cd', 7), ('sd', 12), ('ad', 36), ('cc', 3)): shot(pg, f'{lvl}{d}')
     ok(not miss, f'every district race profile shows the certified leader, ballots and representative {miss[:8]}')
@@ -57,7 +59,7 @@ with sync_playwright() as p:
     for v in ('share', 'h2h', 'turnout', 'ballots'): go(pg, f'#view=ed&color=r&e=2026-general&race=governor-lieutenant-governor-nyc&show={v}'); (v == 'turnout') and (shot(pg, 'turnout_ed'), ok('registered on November 1, 2026' in pg.inner_text('#layerCard'), 'turnout names the November 1 roll'))
     for e in ('2024-general', '2025-primary', '2025-general', '2026-primary'):
         go(pg, f'#view=ed&color=r&e={e}'); ok('ballots citywide' in pg.inner_text('#layerCard'), f'{e} still loads by election district')
-    go(pg, '#view=cc&color=dem&place=cc:28'); pg.click('#sheetTabs >> text=Elections'); pg.wait_for_timeout(2500); s = pg.inner_text('#racesBox')
+    go(pg, '#view=cc&color=dem&place=cc:28'); pg.click('[data-tab=elections]:visible'); pg.wait_for_timeout(2500); s = pg.inner_text('#racesBox')
     ok(s.lower().startswith('nov 2026 general'), 'recent races list the newest first'); shot(pg, 'races')
     go(pg); pg.click('#aboutBtn'); pg.wait_for_timeout(500); shot(pg, 'about')
     q = page(w=390, h=844, dark=True); go(q, '#view=cc&color=r&e=2026-general'); shot(q, 'phone_dark'); ok(q.evaluate('document.documentElement.scrollWidth') <= 390, 'no sideways scroll on a phone')

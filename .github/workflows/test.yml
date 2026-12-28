@@ -37,7 +37,7 @@ jobs:
         run: |
           (python3 tests/serve.py site 8000 >/dev/null 2>&1 &) ; sleep 2
           fail=0
-          for t in "tests/tools_check.py http://127.0.0.1:8000/ shots" "tests/ux_check.py http://127.0.0.1:8000/" "tests/hood_check.py http://127.0.0.1:8000/" "tests/election_site_check.py"; do
+          for t in "tests/tools_check.py http://127.0.0.1:8000/ shots" "tests/simple_check.py http://127.0.0.1:8000/ shots" "tests/ux_check.py http://127.0.0.1:8000/" "tests/hood_check.py http://127.0.0.1:8000/" "tests/election_site_check.py"; do
             echo "::group::$t"; mkdir -p shots; python3 $t || fail=1; echo "::endgroup::"
           done
           exit $fail

@@ -86,7 +86,7 @@ select,input[type=text],input.field{height:34px;padding:0 9px;border:1px solid v
 
 /* map */
 .stage{position:relative;min-height:0}
-#map{position:absolute;inset:0;background:var(--water)}
+.mapbox,#map{position:absolute;inset:0;background:var(--water)}
 .leaflet-container{font-family:var(--ff);background:var(--water)}
 .leaflet-control-attribution{font-size:10px}
 .leaflet-container .leaflet-control-attribution{background:color-mix(in srgb,var(--panel) 82%,transparent);color:var(--muted)}
@@ -344,9 +344,7 @@ table.list td:nth-child(2){text-align:right;white-space:nowrap}
   .top{grid-template-columns:1fr auto;gap:8px 10px}
   .omni{grid-column:1/-1;grid-row:2}
   .stage{position:relative;height:auto;display:flex;flex-direction:column}
-  #map{position:relative;height:58vh;flex:none;order:0}
-  .layer{order:2}.sheet{order:3}.has-place .sheet{order:1}.has-place .layer{border-top:8px solid var(--bg)}
-  .loading{bottom:auto;height:58vh}
+  .mapbox{position:relative;inset:auto;flex:none}
   .card{position:static;border-radius:0;box-shadow:none;border-left:0;border-right:0;width:auto;max-height:none}
   .layer-head,.layer-body,.layer-foot,.sheet-head{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
   .sheet{overflow:visible;border-top:8px solid var(--bg)}
@@ -461,7 +459,6 @@ table.list.laws th:not(:first-child),table.list.laws td:not(:first-child){text-a
 .plan{display:grid;gap:10px}.plan summary{cursor:pointer;font-weight:700;font-size:14px;min-height:40px;line-height:40px}
 .plan[open]{display:grid}.plan label{margin:0 0 8px}.plan .btn{margin-top:8px}
 .finding #picks,.finding .layer-by{display:none}
-@media (max-width:860px){#shareBtn{display:none}.top .btn.ghost{padding-left:8px;padding-right:8px}}
 /* one place on paper: the open tab, no map or buttons */
 @media print{
   html,body{height:auto;overflow:visible;background:#fff}
@@ -474,3 +471,53 @@ table.list.laws th:not(:first-child),table.list.laws td:not(:first-child){text-a
   dialog[open]{position:static;max-height:none;border:0;box-shadow:none}.dlg-body{overflow:visible;max-height:none}
   .card.sheet::after{content:"opennyc.us. Sources and methods are on the site, under About the data.";display:block;margin-top:16px;font-size:11px;color:#555}
 }
+
+/* one simple flow: a start panel, one page per place, ranked lists, and a map card that stays out of the way */
+.more-rows{display:grid;border:1px solid var(--line);border-radius:12px}
+.more-rows button:first-child{border-radius:12px 12px 0 0}.more-rows button:last-child{border-radius:0 0 12px 12px}.more-rows button:only-child{border-radius:12px}
+.more-rows button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;padding:9px 14px;border:0;border-bottom:1px solid var(--line);background:var(--panel);color:var(--fg);text-align:left;cursor:pointer;font-size:14px}
+.more-rows button:last-child{border-bottom:0}
+.more-rows button:hover{background:var(--soft)}
+.more-rows b{display:block;font-weight:650}
+.more-rows small{display:block;font-size:12.5px;color:var(--muted);margin-top:1px}
+.more-rows i{flex:none;width:8px;height:8px;border-right:2px solid var(--faint);border-top:2px solid var(--faint);transform:rotate(45deg)}
+.starts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.starts .btn{min-height:44px;font-size:14px}
+.so{display:grid;gap:1px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg);text-align:left;cursor:pointer;font-size:14px;min-height:44px}
+.so:last-child{border-bottom:0}.so b{font-weight:650}.so:hover b{text-decoration:underline;text-underline-offset:2px}
+.so span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+#stand{gap:0}#stand h3{margin-bottom:4px}
+.rep{padding:14px;gap:8px;border-radius:12px}.rep .name{font-size:17px}
+.leads{margin:2px 0 0;font-size:13.5px;font-weight:600;line-height:1.35}
+.term{margin:0;font-size:13.5px;line-height:1.45}
+.repmore summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);min-height:28px;line-height:28px}
+.repmore ul{list-style:none;margin:0 0 6px;padding:0;font-size:13.5px}.repmore li{padding:2px 0}.repmore li .link{font-weight:500;color:var(--fg)}.repmore li b{font-size:12.5px;color:var(--accent)}.repmore p{margin-bottom:4px}
+.find{grid-template-columns:minmax(0,1fr);min-width:0}#sheetBody>.find>*{min-width:0}.ask .pair{display:flex;align-items:center;gap:4px;max-width:100%;min-width:0}.ask .pair .field{min-width:0;flex:0 1 auto}.ask .pair .x{flex:none}
+.ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}.ask .field{width:auto;max-width:100%;min-height:36px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-color:transparent;border-radius:9px}
+.flist .mv i{flex:none;width:22px;font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}.flist .mv{min-height:46px}.flist .mv span{flex:1;min-width:0;font-weight:600}.flist small{display:block;font-weight:400;font-size:12px}.flist .mv b{text-align:right}
+.find > .link{justify-self:start}
+.lawsnav .topics{grid-template-columns:repeat(4,1fr)}
+.sheet-head:empty{display:none}
+.fres:empty{display:none}
+.pfil{max-width:360px;margin:0 0 6px}
+.people{list-style:none;margin:0 0 12px;padding:0}
+.people li{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.5fr) minmax(0,1.6fr);gap:0 18px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.people li .link{justify-self:start;font-size:14.5px;color:var(--fg);text-align:left}
+.people .caption{grid-column:1;grid-row:2}.people .pl{grid-column:2;grid-row:1/3;align-self:start}.people .pt2{grid-column:3;grid-row:1/3;align-self:start;color:var(--muted)}.people .pt2 b{color:var(--fg)}
+.layer:not(.open) #topics,.layer:not(.open) #picks,.layer:not(.open) #mapExtras,.layer:not(.open) #layerDesc,.layer:not(.open) #layerControls:not(:has(#optA,#elRound,select)){display:none}
+.layer-title{border-top:0;padding-top:0}
+.layer-foot #mapMore{justify-self:start;font-size:13px}
+.finding #topics,.finding #picks,.finding .layer-by{display:none}
+.layer.finding.open #topics{display:grid}
+#mapBtn,#mapCover{display:none}
+@media (max-width:860px){
+  .mapbox{height:240px}.has-place .mapbox{height:170px}.map-open .mapbox,.map-open.has-place .mapbox{height:64vh}
+  .loading{bottom:auto;height:240px}
+  body:not(.map-open) .leaflet-control-zoom,body:not(.map-open) .leaflet-control-attribution{display:none}
+  .sheet{order:0;border-top:0}.mapbox{order:1}.layer{order:2;border-top:0}
+  .has-place .mapbox,.map-open .mapbox{order:0}.has-place .sheet{order:1}.map-open .layer{order:1}.map-open .sheet{order:2;border-top:8px solid var(--bg)}
+  #mapBtn{display:inline-flex;position:absolute;right:12px;bottom:12px;z-index:1100;box-shadow:var(--shadow);min-height:40px;padding:0 14px}
+  body:not(.map-open) #mapCover{display:block;position:absolute;inset:0;z-index:1050;border:0;background:none;padding:0;touch-action:pan-y;width:100%}
+  .people li{grid-template-columns:1fr;gap:2px}.people .caption,.people .pl,.people .pt2{grid-column:1;grid-row:auto}
+  .starts .btn{min-height:48px}
+}
+@media (max-width:480px){.lawsnav .topics{grid-template-columns:1fr 1fr}}

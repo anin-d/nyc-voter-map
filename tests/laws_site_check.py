@@ -34,7 +34,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok('laws=' not in pg.url, 'closing clears the link')
     pg.goto('about:blank'); pg.goto(U + '#view=ad&color=dem&place=ad:29'); pg.wait_for_selector('.worklink'); pg.click('.worklink'); pg.wait_for_selector('.bills'); ok('Bills they lead' in pg.inner_text('#sheetBody') and 'Votes on bills' not in pg.inner_text('#sheetBody'), 'state member tab')
     ph = br.new_page(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); ph.on('pageerror', lambda e: er.append(str(e))); ph.route('**/*', lambda r: r.continue_() if host in r.request.url else r.abort())
-    for spec in ('view=cc&color=dem&place=cc:28', 'laws=cc:topics', 'laws=cc:members', 'laws=cc:bills'):
+    for spec in ('view=cc&color=dem&place=cc:28', 'laws=cc:people', 'laws=cc:topics', 'laws=cc:members', 'laws=cc:bills'):
         ph.goto('about:blank'); ph.goto(U + '#' + spec); ph.wait_for_timeout(1200); ok(ph.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'phone width ' + spec)
         if 'place' in spec: ph.click('.worklink'); ph.wait_for_selector('.bills'); ph.wait_for_timeout(700)
         if SH: ph.screenshot(path=f"{SH}/phone_{spec.split(':')[-1]}.png")

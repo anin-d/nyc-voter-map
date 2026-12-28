@@ -22,7 +22,7 @@ with sync_playwright() as p:
         ok(f"{A['pop']:,} residents" in txt, name + ' residents'); ok(pg.locator('#addrBlock .hoodrow').count() == sum(len(A[k]) for k in ('cc', 'ad', 'sd', 'cd', 'cb')), name + ' district rows')
     pg.fill('#q', 'jamaica'); pg.press('#q', 'Enter'); pg.wait_for_selector('#addrBlock .hoodrow'); pg.wait_for_timeout(1200)
     if S: pg.screenshot(path=S + '/hood.png')
-    pg.click('#addrBlock .hoodrow >> nth=0'); pg.wait_for_selector('#sheetTabs:not([hidden])'); ok('Jamaica' in pg.inner_text('#addrBlock') and 'District 27' in pg.inner_text('#sheetHead'), 'opens the district and keeps the way back')
+    pg.click('#addrBlock .hoodrow >> nth=0'); pg.wait_for_selector('.more-rows [data-tab]'); ok('Jamaica' in pg.inner_text('#addrBlock') and 'District 27' in pg.inner_text('#sheetHead'), 'opens the district and keeps the way back')
     url = pg.url; pg.goto('about:blank'); pg.goto(url); pg.wait_for_selector('#hoodBack'); ok('District 27' in pg.inner_text('#sheetHead'), 'link restores the view'); pg.click('#hoodBack'); ok(pg.locator('.hoodrow').count() > 5, 'back to the neighborhood'); pg.click('#hoodX'); pg.wait_for_timeout(300); ok(pg.is_hidden('#addrBlock') and 'hood=' not in pg.url, 'clear')
     ph = b.new_page(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); ph.route('**/*', lambda r: r.continue_() if host in r.request.url else r.abort()); ph.goto(U); ph.wait_for_selector('#sheetBody .welcome'); ph.click('#q'); ph.fill('#q', 'astoria'); ph.wait_for_selector('#qList .opt')
     if S: ph.screenshot(path=S + '/hood_phone_search.png')

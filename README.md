@@ -26,7 +26,9 @@ Live site: https://opennyc.us
 
 **Bills and hearings.** Council bills with sponsors, history and votes, the Council's calendar, and state bills led by New York City members.
 
-**Tools.** Find places (up to four rules, mapped and listed), change between two elections, and a campaign plan for any district.
+**Committees, titles and term limits.** Every member's committees, chairs, leadership title and next election, refreshed every night. Council term limits are worked out from the Council's own service records.
+
+**One box, one page per place.** Type an address, a name or a question ("lowest turnout in Council 28"). A question opens a ranked list on the map. A place page starts with plain sentences, who represents it and what stands out, with everything else one tap below. Change between two elections and a campaign plan sit under Elections. On a phone the answer comes first and the map opens on tap.
 
 **Money.** NYC Council discretionary funding for fiscal year 2027 by sponsoring district; CFB (2025 city races) and FEC (2025–2026) donations by donor ZIP code.
 
@@ -99,6 +101,14 @@ Senate's Open Legislation API (which covers both houses) and puts the answers on
 `/live/laws/`, so no deploy is needed. It needs two secrets, `LEGISTAR_TOKEN` and `OPENLEG_KEY`, kept in the GitHub environment named `LEGISTAR_TOKEN`.
 `bash tests/laws_test.sh <copy of jehiah/nyc_legislation>` tests the job against a stand-in, with made-up state bills.
 
+### Committees, titles and term limits
+
+`pipeline/roles_sync.py` runs in the same nightly job and writes `roles.json`. Council committees, titles and terms come from Legistar office
+records, Assembly committees from nyassembly.gov, Senate committees from Open Legislation and House committees from congress-legislators.
+A chamber that fails or comes back short keeps its last list. Titles no API carries, and city officials' term limits, are in
+`pipeline/ref/leadership.json` with their sources and are updated by hand. `pipeline/audit_roles.py` compares the result with Open States and the House Clerk.
+`site/data/roles.json` is the copy the page falls back to.
+
 ### Neighborhood conditions update themselves
 
 `pipeline/conditions_build.py` needs no downloads. It asks NYC Open Data's API how current each source is, takes the
@@ -123,7 +133,7 @@ council district tags on records from before 2023 follow the old lines, so they 
 ### Tests
 
 `.github/workflows/test.yml` opens the real pages in a browser on every push and compares them with the data files.
-`tests/tools_check.py` covers the newer tools, with every expected number worked out separately in Python.
+`tests/tools_check.py` and `tests/simple_check.py` work out every expected number separately in Python: lists, ranks, plans, term limits and committees.
 
 ## Run the site locally
 

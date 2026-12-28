@@ -1,9 +1,138 @@
 {
  "note": "Titles that no API carries. from: first day it holds. Add 'to' when it ends. Checked December 27, 2026.",
  "sd": {
-  "29": [{"name": "José M. Serrano", "title": "Deputy Majority Leader", "from": "2026-12-04", "source": "https://riverjournalonline.com/around-town/politics/senate-democrats-unanimously-select-senator-shelley-mayer-to-be-next-majority-leader/329560/"}],
-  "36": [{"name": "Jamaal T. Bailey", "title": "Floor Leader", "from": "2027-01-06", "source": "https://riverjournalonline.com/around-town/politics/senate-democrats-unanimously-select-senator-shelley-mayer-to-be-next-majority-leader/329560/"}],
-  "19": [{"name": "Roxanne J. Persaud", "title": "Conference Chair", "from": "2027-01-06", "source": "https://riverjournalonline.com/around-town/politics/senate-democrats-unanimously-select-senator-shelley-mayer-to-be-next-majority-leader/329560/"}]
+  "29": [
+   {
+    "name": "José M. Serrano",
+    "title": "Deputy Majority Leader",
+    "from": "2026-12-04",
+    "source": "https://riverjournalonline.com/around-town/politics/senate-democrats-unanimously-select-senator-shelley-mayer-to-be-next-majority-leader/329560/"
+   }
+  ],
+  "36": [
+   {
+    "name": "Jamaal T. Bailey",
+    "title": "Floor Leader",
+    "from": "2027-01-06",
+    "source": "https://riverjournalonline.com/around-town/politics/senate-democrats-unanimously-select-senator-shelley-mayer-to-be-next-majority-leader/329560/"
+   }
+  ],
+  "19": [
+   {
+    "name": "Roxanne J. Persaud",
+    "title": "Conference Chair",
+    "from": "2027-01-06",
+    "source": "https://riverjournalonline.com/around-town/politics/senate-democrats-unanimously-select-senator-shelley-mayer-to-be-next-majority-leader/329560/"
+   }
+  ]
  },
- "ad": {"83": [{"name": "Carl E. Heastie", "title": "Speaker", "from": "2015-02-03", "source": "https://nyassembly.gov/Press/?sec=story&story=120164"}]}
+ "ad": {
+  "83": [
+   {
+    "name": "Carl E. Heastie",
+    "title": "Speaker",
+    "from": "2015-02-03",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "27": [
+   {
+    "name": "Sam Berger",
+    "title": "Assistant Majority Whip",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "31": [
+   {
+    "name": "Khaleel M. Anderson",
+    "title": "Chair, Majority Steering",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "35": [
+   {
+    "name": "Larinda C. Hooks",
+    "title": "Secretary, Majority Conference",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "39": [
+   {
+    "name": "Catalina Cruz",
+    "title": "Majority Leader",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "47": [
+   {
+    "name": "William Colton",
+    "title": "Chair, Majority Program",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "60": [
+   {
+    "name": "Nikki Lucas",
+    "title": "Majority Whip",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "71": [
+   {
+    "name": "Al Taylor",
+    "title": "Assistant Speaker Pro Tempore",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "72": [
+   {
+    "name": "Manny De Los Santos",
+    "title": "Assistant Majority Leader",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "75": [
+   {
+    "name": "Tony Simone",
+    "title": "Vice Chair, Majority Conference",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "78": [
+   {
+    "name": "George Alvarez",
+    "title": "Deputy Majority Whip",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ],
+  "80": [
+   {
+    "name": "John Zaccaro, Jr.",
+    "title": "Chair, Majority Conference",
+    "from": "2027-01-06",
+    "source": "https://nyassembly.gov/Press/?sec=story&story=120164"
+   }
+  ]
+ },
+ "city": {
+  "note": "Last year each city official can serve under the two term limit. Both terms full, four years each. First full terms: 2022 for the 2029 group, 2026 for the 2033 group.",
+  "Mayor|Citywide": 2033,
+  "Public Advocate|Citywide": 2029,
+  "City Comptroller|Citywide": 2033,
+  "Borough President|Manhattan": 2033,
+  "Borough President|Bronx": 2029,
+  "Borough President|Brooklyn": 2029,
+  "Borough President|Queens": 2029,
+  "Borough President|Staten Island": 2029
+ }
 }

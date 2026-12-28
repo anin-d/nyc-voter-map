@@ -146,7 +146,7 @@ try {
 const POLLS_ON = TODAY <= '2026-11-03';
 // a seat with a new winner switches to that person on the day the term starts, until the official roster is loaded again
 for (const k of ['ad','sd','cd']) for (const [d, r] of Object.entries(REPS[k])) {
-  const n = r.next_term; if (n && n.new && TODAY >= n.starts) REPS[k][d] = {name:n.winner, party:n.party, sworn:n.starts, role_2027:r.role_2027};
+  const n = r.next_term; if (n && n.new && TODAY >= n.starts) REPS[k][d] = {name:n.winner, party:n.party, sworn:n.starts, role_2027:r.role_2027, next_election:r.next_election};
 }
 const CI = spec.indicators, CIK = Object.fromEntries(CI.map(c => [c.k, c])), RACE = CI.filter(c => c.race);
 const catItems = cat => cat === 'key' ? KEY_SET.map(k => CIK[k]).filter(Boolean) : CI.filter(c => c.cat === cat);
@@ -615,7 +615,7 @@ function readHash() {
   if (h.get('round') === 'final') state.res.round = 'final';
   if (h.get('place')) { const [l, ...rest] = h.get('place').split(':'); if (LEVELS[l]) state.focus = {lvl:l, id:isId(l, rest.join(':'))}; }
   if (h.get('laws')) state.laws = h.get('laws');
-  if (h.get('find')) { const [w, ...r] = h.get('find').split('~'); state.find = {within:w, rules:r.map(x => x.split(',')).filter(x => x.length === 3 && isFinite(+x[2])).slice(0, 4).map(x => [x[0], x[1] === 'le' ? 'le' : 'ge', +x[2]])}; }
+  if (h.get('find')) state.find = parseFind(h.get('find'));
   if (h.get('hood')) state.hood = {key:h.get('hood')};
   if (h.get('cmp')) state.cmp[state.level] = h.get('cmp').split(',').map(x => isId(state.level, decodeURIComponent(x))).slice(0, 40);
 }
@@ -633,7 +633,7 @@ function writeHash() {
     if (state.res.round === 'final') p.set('round', 'final');
   }
   if (famOf(state.metric) === 'conditions' && state.cmode === 'count') p.set('rate', 'count');
-  if (state.find && state.find.rules.length) p.set('find', [state.find.within, ...state.find.rules.map(r => r.join(','))].join('~'));
+  if (state.find && state.find.rules.length) p.set('find', findSpec(state.find));
   p.set('lines', [...state.lines].join(','));
   if (state.polls.size) p.set('polls', [...state.polls].join(','));
   if (state.laws) p.set('laws', state.laws);
@@ -768,6 +768,16 @@ const map = L.map('map', {preferCanvas:true, zoomSnap:NARROW() ? .25 : 1, zoomDe
 const pad = (maxZoom = 15) => NARROW() ? {padding:[10, 14], maxZoom} : {paddingTopLeft:[$('#layerCard').offsetWidth + 36, 24], paddingBottomRight:[($('#sheet').hidden ? 0 : $('#sheet').offsetWidth) + 36, 36], maxZoom};
 const fitTo = (b, maxZoom, fly) => fly && !CALM ? map.flyToBounds(b, Object.assign(pad(maxZoom), {duration:.6})) : map.fitBounds(b, pad(maxZoom));
 fitTo(NYC, 12);
+// on a phone the map is a strip above the answer; tapping it opens it up
+function mapOpen(on) {
+  if (!NARROW()) return; const was = document.body.classList.contains('map-open'); document.body.classList.toggle('map-open', on);
+  $('#mapBtn').textContent = on ? 'Close map' : 'Open map'; $('#mapBtn').setAttribute('aria-expanded', on); map.invalidateSize({animate:false});
+  if (on !== was) { const l = state.focus && layerById.get(state.focus.id); if (l) fitTo(l.getBounds(), 15); else if (!state.find || !state.find.within) fitTo(NYC, 12); }
+  if (on) scrollTo({top:0, behavior:CALM ? 'auto' : 'smooth'});
+}
+$('#mapBtn').addEventListener('click', () => mapOpen(!document.body.classList.contains('map-open')));
+$('#mapCover').addEventListener('click', () => mapOpen(true));
+$('#mapMore').addEventListener('click', () => { const o = $('#layerCard').classList.toggle('open'); $('#mapMore').textContent = o ? 'Done' : 'Change what the map shows'; $('#mapMore').setAttribute('aria-expanded', o); });
 L.control.zoom({position: NARROW() ? 'bottomleft' : 'topleft'}).addTo(map);
 map.attributionControl.setPrefix(false);
 map.createPane('ov').style.zIndex = 420;
@@ -990,8 +1000,8 @@ const legendTxt = () => {
 function renderCard() {
   $('#layerCard').classList.toggle('finding', !!(state.find && FMATCH));
   if (state.find && FMATCH) {
-    renderPicker(); $('#layerTitle').textContent = 'Places that match'; $('#layerDesc').textContent = 'Pick a topic above to go back to the full map.'; $('#layerControls').innerHTML = ''; $('#unavail').hidden = true; $('#layerSrc').textContent = '';
-    $('#legend').hidden = false; $('#legend').innerHTML = `<div class="row"><i style="background:${THEME.accent}"></i><span>Matches your list (${fmt(FMATCH.size)})</span></div><div class="row"><i style="background:${THEME.nodata}"></i><span>Doesn’t match</span></div>`; return;
+    renderPicker(); $('#layerTitle').textContent = state.find.top ? upper(state.find.rules.map(r => goalText(r[0], r[1])).join(' and ')) : 'Places that fit'; $('#layerDesc').textContent = ''; $('#layerControls').innerHTML = ''; $('#unavail').hidden = true; $('#layerSrc').textContent = '';
+    $('#legend').hidden = false; $('#legend').innerHTML = `<div class="row"><i style="background:${THEME.accent}"></i><span>On your list (${fmt(FMATCH.size)})</span></div><div class="row"><i style="background:${THEME.nodata}"></i><span>Everywhere else</span></div>`; return;
   }
   const m = state.metric, f = famOf(m);
   renderPicker();
@@ -1164,26 +1174,53 @@ function inPlace(id, w) {
   if (state.level === 'cb') return l === 'boro' && CB_BORO[Math.floor(id / 100)] === k;
   const eds = AGG[state.level].get(id).eds; return eds.filter(e => EDM[e] && EDM[e][l] === k).length * 2 > eds.length;
 }
-function runFind() {
-  const F = state.find; FMATCH = new Set(); if (!F) return FMATCH;
-  const cols = F.rules.map(([m]) => findCol(m).V);
-  for (const id of AGG[state.level].keys()) if (inPlace(id, F.within) && F.rules.every(([, op, n], i) => { const x = cols[i].get(id); return x != null && (op === 'ge' ? x >= n : x <= n); })) FMATCH.add(id);
-  return FMATCH;
-}
-const FIND_START = [
-  ['Voters in no party', [['blank', 'ge', .8]]], ['Low turnout in November', [['h:3:t', 'le', .2]]], ['Renters with heat problems', [['c:renter', 'ge', .5], ['k:311_heat', 'ge', .7]]],
-  ['Eligible but not registered', [['c:reg', 'le', .2]]], ['Mostly big buildings', [['f:p50', 'ge', .8]]], ['Older residents', [['c:age65p', 'ge', .8]]]
+// what people look for, in their words. Each one knows which way to sort, so nobody has to type a number
+const GOALS = [
+  ['Voting', [['h:3:t','le','lowest turnout in November 2026'], ['h:3:t','ge','highest turnout in November 2026'], ['c:reg','le','fewest eligible people registered'], ['blank','ge','most voters in no party'], ['dem','ge','most Democrats'], ['rep','ge','most Republicans'], ['total','ge','most registered voters']]],
+  ['People', [['c:age65p','ge','most residents 65 and over'], ['c:renter','ge','most renters'], ['c:med_inc','le','lowest household income'], ['c:med_inc','ge','highest household income'], ['c:fborn','ge','most residents born outside the U.S.'], ['c:lep_hh','ge','most homes with little English spoken'], ['f:pnycha','ge','most public housing'], ['f:p50','ge','most homes in big buildings']]],
+  ['Housing', [['k:311_heat','ge','most heat and hot water complaints'], ['k:hpd_c','ge','most hazardous housing violations'], ['k:evict_evict','ge','most evictions'], ['k:311_housing','ge','most apartment repair complaints']]],
+  ['Streets and safety', [['k:311_rodent','ge','most rat and mouse complaints'], ['k:311_trash','ge','most trash complaints'], ['k:311_noise','ge','most noise complaints'], ['k:311_parking','ge','most illegal parking complaints'], ['k:311_street','ge','most street and sidewalk complaints'], ['k:311_homeless','ge','most calls about homelessness'], ['k:nypd_violent','ge','most violent felonies'], ['k:nypd_property','ge','most burglary and theft']]]
 ];
-async function openFind(within, rules) {
-  state.focus = null; dropHood && state.hood && dropHood(); state.addr = null;
-  if (!FIND_LEVELS.includes(state.level)) { state.level = 'ed'; }
-  $('#sheetBody').innerHTML = '<p class="caption">Loading</p>'; $('#sheetHead').innerHTML = ''; $('#sheetTabs').hidden = true;
-  state.find = {within:within || '', rules:rules || []};
-  try {
-    await needLevel(state.level); await loadHist().catch(() => null);
-    if (!rules) { state.find.rules = [['blank', 'ge', 0]]; await findNeeds(); state.find.rules = [['blank', 'ge', roundFor('blank', findCol('blank').q(.8))]]; } else await findNeeds();
-  } catch (e) { state.find = null; toast('That didn’t load. Try again.'); refreshMap(); renderSheet(); return; }
-  drawFind(true); if (NARROW()) $('#sheet').scrollIntoView({block:'start', behavior:CALM ? 'auto' : 'smooth'});
+const goalText = (m, op) => { for (const [, l] of GOALS) for (const g of l) if (g[0] === m && g[1] === op) return g[2]; const x = findMeasure(m); return `${op === 'le' ? 'lowest' : 'highest'} ${x ? x[1].charAt(0).toLowerCase() + x[1].slice(1) : ''}`; };
+const goalOK = (m, lvl) => lvl !== 'cb' || !m.startsWith('h:');
+const TOPS = lvl => lvl === 'ed' ? [10, 25, 50, 100] : [5, 10, 20];
+const MIN_ED = 150;   // very small election districts swing on a handful of people
+const upper = t => t.charAt(0).toUpperCase() + t.slice(1);
+// "cc:28~top25~h:3:t,le" is a ranked list, "cc:28~blank,ge,24" uses exact numbers
+function parseFind(t) {
+  const [w, ...r] = t.split('~'), tm = /^top(\d+)$/.exec(r[0] || ''), top = tm ? Math.min(100, Math.max(1, +tm[1])) : 0;
+  const rules = (tm ? r.slice(1) : r).map(x => x.split(',')).filter(x => validMetric(x[0]) || /^h:\d:(t|\d)$/.test(x[0])).filter(x => tm ? x.length >= 2 : x.length === 3 && isFinite(+x[2])).slice(0, tm ? 2 : 4).map(x => [x[0], x[1] === 'le' ? 'le' : 'ge', tm ? null : +x[2]]);
+  return {within:w, top, rules};
+}
+const findSpec = F => [F.within, ...(F.top ? ['top' + F.top] : []), ...F.rules.map(r => F.top ? r.slice(0, 2).join(',') : r.join(','))].join('~');
+let FRANK = [];
+function runFind() {
+  const F = state.find; FMATCH = new Set(); FRANK = []; if (!F) return FMATCH;
+  const cols = F.rules.map(([m]) => findCol(m).V), better = ([, op], a, b) => op === 'ge' ? b - a : a - b;
+  let ids = [...AGG[state.level].keys()].filter(id => inPlace(id, F.within));
+  if (F.top) {
+    ids = ids.filter(id => cols.every(c => c.get(id) != null) && (state.level !== 'ed' || AGG.ed.get(id).v[6] >= MIN_ED));
+    if (F.rules.length === 1) ids.sort((a, b) => better(F.rules[0], cols[0].get(a), cols[0].get(b)));
+    else {   // two things at once: the average of a place's rank on each
+      const score = new Map(ids.map(id => [id, 0]));
+      F.rules.forEach((r, i) => { const o = [...ids].sort((a, b) => better(r, cols[i].get(a), cols[i].get(b))); let at = 0; o.forEach((id, k) => { if (k && cols[i].get(id) !== cols[i].get(o[k - 1])) at = k; score.set(id, score.get(id) + at); }); });
+      ids.sort((a, b) => score.get(a) - score.get(b));
+    }
+    FRANK = ids.slice(0, F.top);
+  } else {
+    FRANK = ids.filter(id => F.rules.every(([, op, n], i) => { const x = cols[i].get(id); return x != null && (op === 'ge' ? x >= n : x <= n); }));
+    if (cols[0]) FRANK.sort((a, b) => better(F.rules[0], cols[0].get(a), cols[0].get(b)));
+  }
+  return FMATCH = new Set(FRANK);
+}
+async function openFind(F, lvl) {
+  if (typeof F === 'string') F = parseFind(F);
+  if (state.hood) dropHood(); state.focus = null; state.addr = null; state.tab = 'overview';
+  const l = lvl || state.level; $('#sheetBody').innerHTML = '<p class="caption">Loading</p>'; $('#sheetHead').innerHTML = ''; $('#sheetTabs').hidden = true;
+  if (!F.rules.length) { F.rules = [l === 'cb' ? ['k:311_heat', 'ge', null] : ['h:3:t', 'le', null]]; F.top = F.top || (l === 'ed' ? 25 : 10); }
+  try { state.level = FIND_LEVELS.includes(l) ? l : 'ed'; await needLevel(state.level); state.find = F; await findNeeds(); }
+  catch (e) { state.find = null; toast('That didn’t load. Try again.'); refreshMap(); renderSheet(); return; }
+  drawFind(true); if (NARROW()) { mapOpen(false); scrollTo({top:0}); }
 }
 let findEdge = null;
 function showEdge() {
@@ -1196,36 +1233,47 @@ function drawFind(fit) {
   runFind(); refreshMap(); showEdge(); renderSheet();
   if (fit && state.find.within) { const b = L.latLngBounds([]); for (const id of AGG[state.level].keys()) if (inPlace(id, state.find.within)) { const l = layerById.get(id); if (l) b.extend(l.getBounds()); } if (b.isValid()) fitTo(b, 15, true); }
 }
-const findSentence = () => `${LEVELS[state.level].plural.charAt(0).toUpperCase() + LEVELS[state.level].plural.slice(1)}${state.find.within ? ` in ${(([l, ...r]) => unitLong(l, isId(l, r.join(':'))))(state.find.within.split(':'))}` : ''}`;
 function findHTML() {
-  const F = state.find, lvl = state.level, M = findMeasures(lvl), ids = [...FMATCH], main = F.rules[0], col = main && findCol(main[0]).V;
-  ids.sort((a, b) => col ? (main[1] === 'ge' ? col.get(b) - col.get(a) : col.get(a) - col.get(b)) : a - b);
+  const F = state.find, lvl = state.level, M = findMeasures(lvl), ids = FRANK, cols = F.rules.map(([m]) => findCol(m).V);
   let reg = 0, homes = 0; for (const id of ids) { reg += AGG[lvl].get(id).v[6]; const a = doorsOf(lvl, id); if (a) homes += a[DF.units]; }
   const wOpt = (l, k) => `<option value="${l}:${esc(k)}" ${F.within === `${l}:${k}` ? 'selected' : ''}>${esc(unitLong(l, k))}</option>`, grp = (n, l) => `<optgroup label="${n}">${sortIds(l).map(k => wOpt(l, k)).join('')}</optgroup>`;
-  const within = `<option value="">all of New York City</option>${grp('Boroughs', 'boro')}${lvl === 'ed' ? grp('Council', 'cc') + grp('Assembly', 'ad') + grp('State Senate', 'sd') + (BOARDS ? grp('Community districts', 'cb') : '') : ''}`;
+  const within = `<option value="">New York City</option>${grp('Boroughs', 'boro')}${lvl === 'ed' ? grp('Council', 'cc') + grp('Assembly', 'ad') + grp('State Senate', 'sd') + (BOARDS ? grp('Community districts', 'cb') : '') : ''}`;
+  const levels = `<select class="field" id="fLvl" aria-label="What to list">${FIND_LEVELS.map(l => `<option value="${l}" ${l === lvl ? 'selected' : ''}>${esc(LEVELS[l].plural)}</option>`).join('')}</select>`, where = `<select class="field" id="fIn" aria-label="Where">${within}</select>`;
+  const goal = ([m, op], i) => `<select class="field rg" data-i="${i}" aria-label="${i ? 'And also' : 'What to look for'}">${GOALS.map(([g, l]) => `<optgroup label="${g}">${l.filter(x => goalOK(x[0], lvl)).map(x => `<option value="${x[0]},${x[1]}" ${x[0] === m && x[1] === op ? 'selected' : ''}>${esc(x[2])}</option>`).join('')}</optgroup>`).join('')}${GOALS.some(([, l]) => l.some(x => x[0] === m && x[1] === op)) ? '' : `<option value="${esc(m)},${op}" selected>${esc(goalText(m, op))}</option>`}</select>`;
   const rule = ([m, op, n], i) => { const [, , u] = findMeasure(m) || ['', '', ''], c = findCol(m); return `<div class="rule" data-i="${i}">
       <select class="field rm" aria-label="Measure">${M.map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option value="${esc(x[0])}" ${x[0] === m ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</optgroup>`).join('')}</select>
       <select class="field ro" aria-label="At least or at most"><option value="ge" ${op === 'ge' ? 'selected' : ''}>at least</option><option value="le" ${op === 'le' ? 'selected' : ''}>at most</option></select>
       <span class="rn"><input class="field" type="number" inputmode="decimal" step="any" value="${n}" aria-label="Number"><span>${esc(u.startsWith('per') ? '' : u)}</span></span>
       ${F.rules.length > 1 ? '<button type="button" class="x rx" aria-label="Remove this rule">×</button>' : ''}
       <p class="caption">${u.startsWith('per') ? `A year, ${esc(u)}. ` : ''}${F.within ? 'Here, half' : 'Half'} of ${esc(LEVELS[lvl].plural)} are under ${esc(fmtFind(m, c.q(.5)))}, and one in five is over ${esc(fmtFind(m, c.q(.8)))}.</p></div>`; };
-  const rough = lvl === 'ed' && F.rules.some(([m]) => m.startsWith('c:'));
-  return `<div class="find"><div class="fhead"><h2 class="sheet-title">Find places</h2><button type="button" class="x" id="fClose" aria-label="Close">×</button></div>
-    <div class="frow"><label>Show<select class="field" id="fLvl">${FIND_LEVELS.map(l => `<option value="${l}" ${l === lvl ? 'selected' : ''}>${esc(LEVELS[l].plural)}</option>`).join('')}</select></label><label>in<select class="field" id="fIn">${within}</select></label></div>
-    <p class="caption" style="margin:0">where</p>${F.rules.map(rule).join('<p class="caption" style="margin:0">and</p>')}
-    ${F.rules.length < 4 ? '<button type="button" class="btn sm" id="fAdd">+ Add a rule</button>' : ''}
-    <div class="fres" aria-live="polite"><b>${ids.length ? `${fmt(ids.length)} ${esc(ids.length === 1 ? LEVELS[lvl].plural.replace(/s$/, '') : LEVELS[lvl].plural)}` : 'Nothing fits'}</b>${ids.length ? `<span>${fmt(reg)} registered voters · ${fmt(homes)} homes</span>` : '<span>Try a lower or higher number.</span>'}</div>
-    ${ids.length ? `<ul class="flist">${ids.slice(0, 25).map(id => `<li><button type="button" class="mv" data-fid="${esc(id)}"><span>${esc(unitName(lvl, id))}${lvl === 'ed' && EDM[id] ? `<small> ${esc(EDM[id].boro)}, Council ${EDM[id].cc}</small>` : ''}</span><b>${esc(fmtFind(main[0], col.get(id)))}</b></button></li>`).join('')}</ul>${ids.length > 25 ? `<p class="caption">First 25 of ${fmt(ids.length)}. Download to get them all.</p>` : ''}
-    <div class="billacts"><button type="button" class="btn sm" id="fDl">Download the list</button><button type="button" class="btn sm" id="fShare">Copy link</button></div>` : ''}
-    ${rough ? '<p class="note">Census numbers for one election district are rough estimates. Use them to compare areas, not to describe a single block.</p>' : ''}
-    <div class="sec"><h3>Or start from one of these</h3><div class="chips">${FIND_START.filter(([, r]) => r.every(([m]) => findMeasures(lvl).some(([, l]) => l.some(x => x[0] === m)))).map(([t], i) => `<button type="button" class="chip" data-fs="${esc(t)}">${esc(t)}</button>`).join('')}</div></div></div>`;
+  const rough = lvl === 'ed' && F.rules.some(([m]) => m.startsWith('c:')), many = LEVELS[lvl].plural, one = many.replace(/s$/, ''), two = F.rules.length > 1, yearly = F.rules.map(([m]) => (findMeasure(m) || [])[2]).filter(u => u && u.startsWith('per'));
+  const row = (id, i) => `<li><button type="button" class="mv" data-fid="${esc(id)}">${F.top ? `<i>${i + 1}</i>` : ''}<span>${esc(lvl === 'cb' ? unitLong(lvl, id) : lvl === 'cc' || lvl === 'ad' || lvl === 'sd' ? (REPS[lvl][String(id)] && !REPS[lvl][String(id)].vacant ? `District ${id}` : unitName(lvl, id)) : unitName(lvl, id))}<small>${esc(lvl === 'ed' && EDM[id] ? `${EDM[id].boro}, Council ${EDM[id].cc}` : lvl === 'cc' && REPS.cc[String(id)] && REPS.cc[String(id)].area ? REPS.cc[String(id)].area.split(', ').slice(0, 2).join(', ') : lvl === 'cb' ? '' : [...new Set(AGG[lvl].get(id).eds.map(e => EDM[e].boro))].join(', '))}</small></span><b>${cols.slice(0, 2).map((c, k) => esc(fmtFind(F.rules[k][0], c.get(id)))).join('<br>')}</b></button></li>`;
+  const head = F.top ? `<h2 class="sheet-title">${esc(upper(F.rules.map(r => goalText(r[0], r[1])).join(' and ')))}</h2>` : '<h2 class="sheet-title">Places that fit your numbers</h2>';
+  const ask = F.top ? `<div class="ask"><span>Top</span><select class="field" id="fTop" aria-label="How many">${[...new Set([...TOPS(lvl), F.top])].sort((a, b) => a - b).map(n => `<option ${n === F.top ? 'selected' : ''}>${n}</option>`).join('')}</select>${levels}<span>in</span>${where}<span>with the</span>${goal(F.rules[0], 0)}${two ? `<span>and</span><span class="pair">${goal(F.rules[1], 1)}<button type="button" class="x" id="fDrop" aria-label="Remove the second one">×</button></span>` : ''}</div>${two ? '' : '<button type="button" class="link" id="fAnd">Add a second thing to look for</button>'}`
+    : `<div class="frow"><label>Show${levels}</label><label>in${where}</label></div>${F.rules.map(rule).join('<p class="caption" style="margin:0">and</p>')}${F.rules.length < 4 ? '<button type="button" class="btn sm" id="fAdd">+ Add a rule</button>' : ''}`;
+  return `<div class="find"><div class="fhead">${head}<button type="button" class="x" id="fClose" aria-label="Close">×</button></div>${ask}
+    <div class="fres" aria-live="polite">${F.top ? '' : `<b>${ids.length ? `${fmt(ids.length)} ${esc(ids.length === 1 ? one : many)}` : 'Nothing fits'}</b>`}${ids.length ? `<span>${F.top ? 'Together: ' : ''}${fmt(reg)} registered voters · ${fmt(homes)} homes</span>` : `<span>${F.top ? 'No place here has enough people to rank.' : 'Try a lower or higher number.'}</span>`}</div>
+    ${ids.length ? `<ul class="flist">${ids.slice(0, F.top ? 100 : 25).map(row).join('')}</ul>${!F.top && ids.length > 25 ? `<p class="caption">First 25 of ${fmt(ids.length)}. Download to get them all.</p>` : ''}
+    <div class="billacts"><button type="button" class="btn sm" id="fShare">Copy link</button><button type="button" class="btn sm" id="fDl">Download the list</button></div>` : ''}
+    <p class="caption">${[two && F.top ? `Ranked by how high each place comes on both. The first number is ${esc(findMeasure(F.rules[0][0])[1].toLowerCase())}, the second ${esc(findMeasure(F.rules[1][0])[1].toLowerCase())}.` : '', yearly.length && F.top ? `Numbers are for the past 12 months, ${esc([...new Set(yearly)].join(' and '))}.` : '', F.top && lvl === 'ed' ? `Leaves out election districts with under ${MIN_ED} voters.` : ''].filter(Boolean).join(' ')} <button type="button" class="link" id="fMode">${F.top ? 'Set exact numbers instead' : 'Back to the simple list'}</button></p>
+    ${rough ? '<p class="note">Census numbers for one election district are rough estimates. Use them to compare areas, not to describe a single block.</p>' : ''}</div>`;
 }
 function wireFind() {
   const F = state.find, redo = async fit => { try { await findNeeds(); } catch (e) { toast('That data didn’t load. Try again.'); return; } if (state.find === F) drawFind(fit); };
   const keep = sel => { const y = $('#sheetBody').scrollTop; return () => { $('#sheetBody').scrollTop = y; const e = $(sel); if (e) e.focus({preventScroll:true}); }; };
-  $('#fClose').addEventListener('click', () => { closeFind(); refreshMap(); renderSheet(); });
-  $('#fLvl').addEventListener('change', async e => { const l = e.target.value; F.within = l === 'ed' || F.within.startsWith('boro') ? F.within : ''; try { await needLevel(l); } catch (x) { toast('That map didn’t load. Try again.'); return; } state.level = l; const ok = new Set(findMeasures(l).flatMap(([, q]) => q.map(x => x[0]))); F.rules = F.rules.filter(r => ok.has(r[0])); if (!F.rules.length) F.rules = [['blank', 'ge', 20]]; await redo(true); $('#fLvl').focus(); });
-  $('#fIn').addEventListener('change', async e => { F.within = e.target.value; await redo(true); $('#fIn').focus(); });
+  const on = (id, f, ev = 'click') => { const e = $(id); if (e) e.addEventListener(ev, f); };
+  on('#fClose', () => { closeFind(); refreshMap(); renderSheet(); });
+  on('#fLvl', async e => {
+    const l = e.target.value; F.within = l === 'ed' || F.within.startsWith('boro') ? F.within : ''; try { await needLevel(l); } catch (x) { toast('That map didn’t load. Try again.'); return; }
+    state.level = l; const ok = new Set(findMeasures(l).flatMap(([, q]) => q.map(x => x[0]))); F.rules = F.rules.filter(r => ok.has(r[0])); if (!F.rules.length) F.rules = [['blank', 'ge', F.top ? null : 20]];
+    if (F.top) F.top = TOPS(l).includes(F.top) ? F.top : l === 'ed' ? 25 : 10; await redo(true); $('#fLvl').focus();
+  }, 'change');
+  on('#fIn', async e => { F.within = e.target.value; await redo(true); $('#fIn').focus(); }, 'change');
+  on('#fTop', async e => { F.top = +e.target.value; await redo(); $('#fTop').focus(); }, 'change');
+  $$('#sheetBody .rg').forEach(g => g.addEventListener('change', async e => { const i = +g.dataset.i, v = e.target.value.split(','); F.rules[i] = [v[0], v[1], null]; await redo(); const n = $(`#sheetBody .rg[data-i="${i}"]`); if (n) n.focus(); }));
+  on('#fAnd', async () => { const has = F.rules[0][0], m = [['c:renter','ge'], ['total','ge']].find(x => x[0] !== has); F.rules.push([...m, null]); await redo(); const n = $('#sheetBody .rg[data-i="1"]'); if (n) n.focus(); });
+  on('#fDrop', async () => { F.rules.pop(); await redo(); });
+  on('#fMode', async () => { await findNeeds(); if (F.top) { F.rules = F.rules.map(([m, op]) => [m, op, roundFor(m, findCol(m).q(op === 'ge' ? .8 : .2))]); F.top = 0; } else { F.top = state.level === 'ed' ? 25 : 10; F.rules = F.rules.slice(0, 2).map(([m, op]) => [m, op, null]); } await redo(); });
   $$('#sheetBody .rule').forEach(d => {
     const i = +d.dataset.i, r = F.rules[i], again = k => { const f = keep(`#sheetBody .rule[data-i="${i}"] ${k}`); return redo().then(f); };
     d.querySelector('.rm').addEventListener('change', async e => { r[0] = e.target.value; try { await findNeeds(); } catch (x) { toast('That data didn’t load. Try again.'); return; } r[2] = roundFor(r[0], findCol(r[0]).q(r[1] === 'ge' ? .8 : .2)); again('.rm'); });
@@ -1233,12 +1281,10 @@ function wireFind() {
     d.querySelector('.rn input').addEventListener('change', e => { const n = parseFloat(e.target.value); if (isFinite(n)) { r[2] = n; again('.rn input'); } });
     const x = d.querySelector('.rx'); if (x) x.addEventListener('click', () => { F.rules.splice(i, 1); redo(); });
   });
-  const on = (id, f) => { const e = $(id); if (e) e.addEventListener('click', f); };
   on('#fAdd', async () => { const used = new Set(F.rules.map(r => r[0])), m = ['total','c:renter','f:p50','dem'].find(k => !used.has(k)); F.rules.push([m, 'ge', 0]); await findNeeds(); F.rules[F.rules.length - 1][2] = roundFor(m, findCol(m).q(.5)); await redo(); const l = $$('#sheetBody .rm'); l[l.length - 1].focus(); });
   on('#fShare', copyLink);
-  on('#fDl', () => { const lvl = state.level, H = F.rules.map(r => findMeasure(r[0])); saveCsv(`open-nyc-${LEVELS[lvl].file}-list.csv`, [[lvl === 'ed' ? 'election_district' : LEVELS[lvl].name.toLowerCase().replace(/ /g, '_'), ...(lvl === 'ed' ? ['borough','council','assembly','senate'] : []), 'registered_voters', 'democrats', 'republicans', 'no_party', 'homes', ...H.map(h => `${h[1]}${h[2] ? ` (${h[2]})` : ''}`)], ...[...FMATCH].map(id => { const v = AGG[lvl].get(id).v, a = doorsOf(lvl, id), e = EDM[id]; return [lvl === 'cb' ? unitName(lvl, id) : id, ...(lvl === 'ed' ? [e.boro, e.cc, e.ad, e.sd] : []), v[6], v[0], v[1], v[5], a ? a[DF.units] : '', ...F.rules.map(r => { const x = findCol(r[0]).V.get(id); return x == null ? '' : +x.toFixed(2); })]; })]); });
+  on('#fDl', () => { const lvl = state.level, H = F.rules.map(r => findMeasure(r[0])); saveCsv(`open-nyc-${LEVELS[lvl].file}-list.csv`, [[...(F.top ? ['rank'] : []), lvl === 'ed' ? 'election_district' : LEVELS[lvl].name.toLowerCase().replace(/ /g, '_'), ...(lvl === 'ed' ? ['borough','council','assembly','senate'] : []), 'registered_voters', 'democrats', 'republicans', 'no_party', 'homes', ...H.map(h => `${h[1]}${h[2] ? ` (${h[2]})` : ''}`)], ...FRANK.map((id, i) => { const v = AGG[lvl].get(id).v, a = doorsOf(lvl, id), e = EDM[id]; return [...(F.top ? [i + 1] : []), lvl === 'cb' ? unitName(lvl, id) : id, ...(lvl === 'ed' ? [e.boro, e.cc, e.ad, e.sd] : []), v[6], v[0], v[1], v[5], a ? a[DF.units] : '', ...F.rules.map(r => { const x = findCol(r[0]).V.get(id); return x == null ? '' : +x.toFixed(2); })]; })]); });
   $$('#sheetBody [data-fid]').forEach(b => b.addEventListener('click', () => focusPlace(state.level, isId(state.level, b.dataset.fid), {zoom:true})));
-  $$('#sheetBody [data-fs]').forEach(b => b.addEventListener('click', async () => { const [, R] = FIND_START.find(x => x[0] === b.dataset.fs); F.rules = R.map(([m, op]) => [m, op, 0]); await findNeeds(); F.rules = R.map(([m, op, p]) => [m, op, roundFor(m, findCol(m).q(p))]); redo(); $('#sheetBody').scrollTop = 0; }));
 }
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 async function setLevel(l) {
@@ -1335,7 +1381,7 @@ async function pickRace(eid, cid, view, cand) {
 }
 
 // ---------- the place sheet ----------
-const TABS = {overview:'Overview', work:'Bills', voters:'Voters', elections:'Elections', people:'People', homes:'Homes', conditions:'Neighborhood', money:'Money'};
+const TABS = {overview:'Overview', work:'Bills and votes', voters:'Voters', elections:'Elections', people:'Residents', homes:'Homes', conditions:'311, housing and crime', money:'Council grants'};
 function tabsFor(lvl) {
   if (lvl === 'zip') return [];
   if (lvl === 'tract') return ['overview','voters','people','homes'];
@@ -1348,9 +1394,11 @@ async function focusPlace(lvl, id, opt = {}) {
   if (!opt.keepTab) state.tab = 'overview';
   if (!opt.keepAddr && state.addr && !(state.addr.ed != null && translateFocus({lvl:'ed', id:state.addr.ed}, lvl) === id)) state.addr = null;
   if (state.hood && !opt.keepHood && !hoodHas(lvl, id)) dropHood();
+  lastPlace.set(lvl, id);
   restyle(); renderLabels(); renderSheet(); writeHash();
+  if (NARROW() && !opt.keepTab && !opt.stay) { mapOpen(false); scrollTo({top:0}); }
   if (opt.zoom) { const l = layerById.get(id); if (l) fitTo(l.getBounds(), 15, true); }
-  if (opt.fromMap && NARROW()) toast(`${unitName(lvl, id)}: details are below the map.`);
+
 }
 function clearFocus() { state.focus = null; state.addr = null; restyle(); renderLabels(); renderSheet(); writeHash(); }
 function toggleCmp(id) {
@@ -1373,7 +1421,7 @@ async function renderSheet() {
   renderSheetHead();
   const tabs = tabsFor(fc.lvl);
   if (!tabs.includes(state.tab)) state.tab = tabs[0] || 'overview';
-  $('#sheetTabs').hidden = tabs.length < 2;
+  $('#sheetTabs').hidden = tabs.length < 2 || state.tab === 'overview';
   $('#sheetTabs').innerHTML = tabs.map(t => `<button type="button" role="tab" aria-selected="${t === state.tab}" data-tab="${t}">${TABS[t]}</button>`).join('');
   $$('#sheetTabs [data-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; renderSheet(); }));
   const tb = $('#sheetTabs'), selT = tb.querySelector('[aria-selected="true"]');
@@ -1395,9 +1443,9 @@ function sheetNeeds(lvl, tab) {
   const n = [];
   const want = (p, done) => n.push({p, pending:!done});
   if (lvl === 'zip') { want(loadDon(), !!DON); return n; }
-  if (['overview','people'].includes(tab)) want(loadCensus(), !!model);
+  if (['overview','people','voters'].includes(tab)) want(loadCensus(), !!model);
   if (['overview','homes'].includes(tab)) want(loadDoors(), !!DOORS);
-  if (tab === 'overview') { want(loadSocial(), 'source' in SOCIAL); want(loadHist().catch(() => null), !!HIST); want(loadBoards().catch(() => null), !!BOARDS); if (lvl === 'cb') want(loadBoardInfo().catch(() => null), !!BOARDINFO); }
+  if (tab === 'overview') { want(loadSocial(), 'source' in SOCIAL); want(loadRoles(), !!ROLES); want(loadHist().catch(() => null), !!HIST); want(loadBoards().catch(() => null), !!BOARDS); if (lvl === 'cb') want(loadBoardInfo().catch(() => null), !!BOARDINFO); }
   if (tab === 'elections') { want(loadHist().catch(() => null), !!HIST); want(loadDoors().catch(() => null), !!DOORS); }
   if (POLLS_ON && tab === 'overview' && lvl === 'ed') want(loadPolls(), !!POLLS);
   if (POLLS_ON && tab === 'homes') want(loadPolls(), !!POLLS);
@@ -1417,41 +1465,39 @@ function renderSheetHead() {
   const p = partial(lvl, id);
   $('#sheetHead').innerHTML = `<div class="row1"><div><div class="label">${esc(LEVELS[lvl].name)}</div><h2 class="sheet-title">${esc(lvl === 'boro' ? id : lvl === 'cb' ? cbName(id) : lvl === 'tract' ? 'Tract ' + tractCode(id) : lvl === 'zip' ? id : 'District ' + id)}</h2></div><button type="button" class="x" id="sheetX" aria-label="Close">×</button></div>
     <div class="sheet-sub">${esc(sub)}</div>${p ? `<p class="note" style="margin-top:6px">Only the NYC part of this district is counted (${p.nyc_share}% of its residents). The rest is in ${esc(p.outside)}.</p>` : ''}
-    <div class="sheet-actions"><button type="button" class="btn sm" id="cmpBtn" aria-pressed="${inc}">${inc ? 'In compare' : '+ Compare'}</button><button type="button" class="btn sm" id="dlPlace">Download</button><button type="button" class="btn sm ghost" id="zoomPlace">Zoom to</button>${NARROW() ? '<button type="button" class="btn sm" id="sharePlace">Share</button>' : '<button type="button" class="btn sm ghost" id="printPlace">Print</button>'}</div>${state.find && FMATCH ? '<button type="button" class="link" id="findBack">Back to your list</button>' : ''}`;
-  const sp = $('#sharePlace'); if (sp) sp.addEventListener('click', async () => { writeHash(); if (navigator.share) { try { await navigator.share({title:`${unitLong(lvl, id)}, Open NYC`, url:location.href}); } catch (e) {} } else copyLink(); });
-  const pp = $('#printPlace'); if (pp) pp.addEventListener('click', () => print());
+    ${state.find && FMATCH ? '<button type="button" class="link" id="findBack">Back to your list</button>' : ''}
+    <div class="sheet-actions"><button type="button" class="btn sm" id="sharePlace">Share</button><button type="button" class="btn sm" id="cmpBtn" aria-pressed="${inc}">${inc ? 'In compare' : 'Compare'}</button><button type="button" class="btn sm" id="dlPlace">Download</button></div>`;
+  $('#sharePlace').addEventListener('click', async () => { writeHash(); if (NARROW() && navigator.share) { try { await navigator.share({title:`${unitLong(lvl, id)}, Open NYC`, url:location.href}); } catch (e) {} } else copyLink(); });
   const fb = $('#findBack'); if (fb) fb.addEventListener('click', clearFocus);
   $('#sheetX').addEventListener('click', clearFocus);
   $('#cmpBtn').addEventListener('click', () => { if (state.focus.lvl !== state.level) return; toggleCmp(state.focus.id); });
   $('#dlPlace').addEventListener('click', () => exportUnits(lvl, [id], `nyc_${LEVELS[lvl].file}_${slug(String(id))}`));
-  $('#zoomPlace').addEventListener('click', () => { const l = layerById.get(id); if (l) fitTo(l.getBounds(), 16, true); });
+
 }
+// the last place looked at, kept only in this browser
+const lastPlace = { get() { try { const [l, ...r] = (localStorage.getItem('open-nyc-last') || '').split(':'), id = isId(l, r.join(':')); return AGG[l] && AGG[l].has(id) ? {lvl:l, id} : null; } catch (e) { return null; } }, set(l, id) { try { localStorage.setItem('open-nyc-last', `${l}:${id}`); } catch (e) {} } };
 function welcomeHTML() {
-  return `<div class="welcome"><div><h2 class="sheet-title">Look up any place in New York City</h2><p class="caption" style="margin-top:4px">Voters, election results, residents, homes, neighborhood conditions and political money, for every district.</p></div>
-    <div class="ways">
-      <button type="button" class="way" data-try="search"><span class="ic">1</span><span><b>Search your address or neighborhood</b>${POLLS_ON ? 'See your poll site, your representatives and your districts.' : 'See who represents you and every district you live in.'}</span></button>
-      <div class="way"><span class="ic">2</span><div><b>${TOUCH ? 'Tap' : 'Click'} any place on the map</b>Its profile opens ${NARROW() ? 'below the map' : 'here'}. Press “+ Compare” to line places up side by side.</div></div>
-      <div class="way"><span class="ic">3</span><div><b>Pick a topic</b>${NARROW() ? 'The buttons are right below the map.' : 'The buttons are in the card on the left.'} The map recolors to match.</div></div>
-      <button type="button" class="way" data-find=""><span class="ic">4</span><span><b>Find places that fit what you need</b>Like areas where few people voted, or renters with heat problems.</span></button>
-    </div>
-    <div class="sec"><h3>Try</h3><div class="chips">
-      <button type="button" class="chip" data-try="cc:28">Council District 28</button>
-      <button type="button" class="chip" data-try="race:2025-primary:democratic-mayor-citywide:final">2025 mayoral primary, final round</button>
-      <button type="button" class="chip" data-try="m:k:evict_evict">Evictions</button>
-      <button type="button" class="chip" data-try="m:f:vph">Voters per 100 homes</button>
-      <button type="button" class="chip" data-lawdlg="cc:topics">What the Council is working on</button>
-      <button type="button" class="chip" data-try="m:m:fund">Council funding</button>
-      <button type="button" class="chip" data-try="m:c:reg">Unregistered neighborhoods</button>
-    </div></div></div>`;
+  const last = lastPlace.get(), row = (attr, t, sub) => `<button type="button" ${attr}><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></button>`;
+  return `<div class="welcome"><div><h2 class="sheet-title">Start with where you live</h2><p class="caption" style="margin-top:4px">See who represents you, what they’re working on, and what’s going on around you.</p></div>
+    <div class="starts"><button type="button" class="btn primary" id="useLoc">Use my location</button><button type="button" class="btn" data-try="search">Type an address</button></div>
+    ${last ? `<nav class="more-rows">${row(`data-try="${last.lvl}:${esc(last.id)}"`, `Back to ${esc(unitLong(last.lvl, last.id))}`)}</nav>` : ''}
+    <div class="sec"><h3>Or ask a question</h3><nav class="more-rows" aria-label="Common questions">
+      ${row('data-lawdlg="cc:people"', 'Who can run again, and who is term limited?')}
+      ${row('data-find="~top10~h:3:t,le" data-by="cc"', 'Where did the fewest people vote?')}
+      ${row('data-find="~top10~k:311_heat,ge" data-by="cb"', 'Where are heat and hot water worst?')}
+      ${row('data-lawdlg="cc:bills:ready"', 'Which bills have the support to pass but no vote?')}
+      ${row('data-lawdlg="cc:hearings"', 'What hearings are coming up?')}
+    </nav></div>
+    <p class="caption">${NARROW() ? 'Or open the map and tap any place.' : 'Or click any place on the map.'}</p></div>`;
 }
 function wireWelcome() {
-  $$('#sheetBody [data-try]').forEach(b => b.addEventListener('click', async () => {
-    const t = b.dataset.try;
-    if (t === 'search') { $('#q').focus(); return; }
-    if (t.startsWith('m:')) return setMetric(t.slice(2));
-    if (t.startsWith('race:')) { const [, e, c, r] = t.split(':'); state.res.round = r === 'final' ? 'final' : '1'; return pickRace(e, c, 'h2h'); }
-    const [l, id] = t.split(':'); focusPlace(l, isId(l, id), {zoom:true});
-  }));
+  $$('#sheetBody [data-try]').forEach(b => b.addEventListener('click', () => { const t = b.dataset.try; if (t === 'search') { $('#q').focus(); return; } const [l, ...r] = t.split(':'); focusPlace(l, isId(l, r.join(':')), {zoom:true}); }));
+  const u = $('#useLoc'); if (u) u.addEventListener('click', () => {
+    if (!navigator.geolocation) { toast('This browser can’t share a location. Type an address instead.'); $('#q').focus(); return; }
+    u.disabled = true; u.textContent = 'Finding you';
+    const back = t => { u.disabled = false; u.textContent = 'Use my location'; toast(t); };
+    navigator.geolocation.getCurrentPosition(p => gotoAddress('Your location', p.coords.latitude, p.coords.longitude).catch(() => back('That didn’t load. Try again.')), e => back(e.code === 1 ? 'Location is turned off for this site. Type an address instead.' : 'Your location didn’t come through. Type an address instead.'), {timeout:12000, maximumAge:60000});
+  });
 }
 // ranking of the focused place on the current layer
 function spotlight(lvl, id) {
@@ -1478,6 +1524,19 @@ function spotlight(lvl, id) {
 // accounts that an official page points to; a link only shows while that person holds the seat
 let SOCIAL = {}, HIST = null, BOARDINFO = null;
 const loadSocial = once(() => load('social.json').then(d => (SOCIAL = d)).catch(() => null)), loadHist = once(() => load('history.json').then(d => (HIST = d)));
+// committees, titles and term limits, refreshed every night (pipeline/roles_sync.py). The copy in data/ is the fallback
+let ROLES = null;
+const loadRoles = once(() => live('roles.json').then(d => { if (!d.cc || !Object.keys(d.cc).length) throw new Error('roles'); return d; }).catch(() => load('roles.json')).then(d => (ROLES = d)).catch(() => (ROLES = {})));
+const roleOf = (k, d) => { const r = REPS[k] && REPS[k][String(d)], x = ROLES && ROLES[k] && ROLES[k][String(d)]; return r && !r.vacant && x && x.name === r.name ? x : null; };
+const leads = (x, r) => { if (!x) return []; const c = w => [...x.com, ...(x.cau || [])].filter(y => y[1] === w).map(y => y[0].replace(/^(Committee|Commission|Subcommittee|Task Force)|^(?=.*(Caucus|Task Force)$)/, m => 'the ' + m)), out = []; if (x.title) out.push(x.title); if (c('Chair').length) out.push(`Chairs ${listOf(c('Chair'))}`); if (c('Co-chair').length) out.push(`Co-chairs ${listOf(c('Co-chair'))}`); if (c('Ranking member').length) out.push(`${r && r.party ? `Top ${r.party} on` : 'Ranking member,'} ${listOf(c('Ranking member'))}`); return out; };
+// what the law allows at the next election. limit is the year a member's second full term in a row ends
+function termLine(k, d) {
+  const r = REPS[k][String(d)], x = roleOf(k, d); if (!r || !r.next_election || r.next_term && r.next_term.new) return '';
+  const y = +r.next_election.slice(0, 4); if (k !== 'cc') return `Next election: November ${y}. No term limit for this office.`;
+  if (!x || !x.limit) return `Next election: November ${y}.`;
+  return x.limit === y ? `<b>Term limited.</b> Can’t run for the Council again in ${y}.` : `Next election: November ${y}. Can run ${x.limit === y + 4 ? 'one more time' : `then and in ${y + 4}`}, and is term limited in ${x.limit}.`;
+}
+const role27 = (k, d, r) => { if (!r.role_2027) return ''; const x = roleOf(k, d), t = r.role_2027.replace(/^Chair, Committee on /, ''), w = norm(t).split(/[^a-z]+/)[0]; return x && (x.title === r.role_2027 || /^Chair, Committee on /.test(r.role_2027) && x.com.some(c => c[1] === 'Chair' && norm(c[0]).startsWith(w))) ? '' : r.role_2027; };
 const NETS = {x:'X', facebook:'Facebook', instagram:'Instagram', youtube:'YouTube', bluesky:'Bluesky', threads:'Threads', tiktok:'TikTok'};
 const initials = n => { const w = n.replace(/\b(Jr|Sr|II|III)\b\.?/g, '').replace(/[^\p{L}\s-]/gu, '').trim().split(/\s+/); return ((w[0] || '')[0] || '') + (w.length > 1 ? w[w.length - 1][0] : ''); };
 const face = (key, name) => (SOCIAL.photos || []).includes(key) ? `<img class="face" src="photos/${key}.jpg" alt="" width="48" height="48" loading="lazy">` : `<span class="face" aria-hidden="true">${esc(initials(name))}</span>`;
@@ -1511,6 +1570,41 @@ function plainWords(lvl, id) {
   // where people live first, then how they vote
   const cut = out.findIndex(t => /registered to vote/.test(t)), A = cut < 0 ? out : out.slice(0, cut), B = cut < 0 ? [] : out.slice(cut);
   return out.length ? `<div class="plain">${[A, B].filter(x => x.length).map(x => `<p>${x.join(' ')}</p>`).join('')}</div>` : '';
+}
+// where this place sits near the top or bottom of the city. Picked by rank alone, so no one chooses what to feature
+const STAND = [
+  ['h:3:t','highest turnout in November 2026','lowest turnout in November 2026','vote'], ['blank','most voters in no party','fewest voters in no party','party'],
+  ['c:med_inc','highest household income','lowest household income','income'], ['c:renter','most renters','fewest renters','rent'], ['c:fborn','most residents born outside the U.S.','fewest residents born outside the U.S.','born'], ['c:age65p','most residents 65 and over','fewest residents 65 and over','age'], ['c:ba_plus','most college graduates','fewest college graduates','school'],
+  ['f:pnycha','most public housing',null,'rent'], ['k:311_heat','most heat and hot water complaints','fewest heat and hot water complaints','heat'], ['k:hpd_c','most hazardous housing violations','fewest hazardous housing violations','heat'], ['k:evict_evict','most evictions','fewest evictions','evict'],
+  ['k:311_rodent','most rat and mouse complaints','fewest rat and mouse complaints','rats'], ['k:311_trash','most trash complaints','fewest trash complaints','trash'], ['k:311_noise','most noise complaints','fewest noise complaints','noise'], ['k:311_parking','most illegal parking complaints','fewest illegal parking complaints','cars'], ['k:311_homeless','most calls about homelessness','fewest calls about homelessness','home'], ['k:nypd_violent','highest rate of violent felonies','lowest rate of violent felonies','crime'], ['k:nypd_property','highest rate of burglary and theft','lowest rate of burglary and theft','crime']
+];
+const cityRaw = m => { if (m.startsWith('h:')) { const [, i, k] = m.split(':'), t = [0, 0]; for (const r of Object.values(HIST.rows.boro)) { t[0] += r[i][0]; t[1] += r[i][2] || 0; } return k === 't' && t[1] ? t[0] / t[1] * 100 : null; } const f = famOf(m); return f === 'voters' ? metricValue(CITY, m, 0) : f === 'residents' ? cval(CIK[m.slice(2)], cityCtx()) : f === 'field' ? fieldValue(m.slice(2), 'cc', '__city') : condValue(m.slice(2), 'cc', '__city', 'rate'); };
+const RAW = new Map();
+const rawCol = (m, lvl) => { const key = lvl + '|' + m; if (!RAW.has(key)) { const V = new Map(); for (const id of AGG[lvl].keys()) { const x = findRaw(m, lvl, id); if (x != null && isFinite(x)) V.set(id, x); } RAW.set(key, V); } return RAW.get(key); };
+function standouts(lvl, id) {
+  const hits = [];
+  STAND.forEach(([m, hi, lo, theme], i) => {
+    if (m.startsWith('h:') && (lvl === 'cb' || !HIST)) return; const V = rawCol(m, lvl), x = V.get(id); if (x == null) return;
+    let above = 0, below = 0; for (const y of V.values()) { if (y > x) above++; else if (y < x) below++; }
+    const top = above + 1, low = below + 1, n = V.size, side = lo && low < top ? lo : hi, r = side === lo ? low : top, few = n < 10 ? 1 : 3; if (r <= Math.max(few, n * .2)) hits.push({m, r, n, i, theme, x, text:side, close:r <= Math.max(few, n * .12)});
+  });
+  hits.sort((a, b) => a.r / a.n - b.r / b.n || a.i - b.i); const seen = new Set();
+  return hits.filter(h => !seen.has(h.theme) && seen.add(h.theme)).filter((h, i) => i < 4 && (h.close || i < 3));
+}
+const standHTML = (lvl, id) => { const L = standouts(lvl, id); return `<h3>What stands out here</h3>${L.length ? L.map(h => { const u = (findMeasure(h.m) || [])[2] || '', c = cityRaw(h.m); return `<button type="button" class="so" data-so="${h.m}"><b>${h.r === 1 ? upper(h.text) : `${ord(h.r)} ${h.text}`}</b><span>of ${h.n} ${esc(LEVELS[lvl].plural)} · ${esc(fmtFind(h.m, h.x))}${u.startsWith('per') ? ` a year ${esc(u)}` : ''}${c != null ? `, city ${esc(fmtFind(h.m, c))}` : ''}</span></button>`; }).join('') : '<p class="caption">Nothing far from the rest of the city.</p>'}`; };
+async function wireStand(root) {
+  const box = root.querySelector('#stand'); if (!box) return; const f = state.focus, tok = sheetToken;
+  try { await Promise.all([loadCensus(), loadDoors(), loadConds(), loadHist()]); } catch (e) { box.remove(); return; }
+  if (tok !== sheetToken) return; await nextFrame(); if (tok !== sheetToken) return;
+  box.innerHTML = standHTML(f.lvl, f.id);
+  box.querySelectorAll('[data-so]').forEach(b => b.addEventListener('click', async () => { const m = b.dataset.so; if (m.startsWith('h:')) { state.res.round = '1'; const R = HIST.races[+m.split(':')[1]]; await pickRace(R.e, R.c, 'turnout'); } else await setMetric(m); mapOpen(true); }));
+}
+// the rest of the page, one line each
+function moreRows(lvl, id, tabs) {
+  const v = AGG[lvl].get(id).v, a = doorsOf(lvl, id), H = HIST && HIST.rows[lvl] && HIST.rows[lvl][id], r = H && H[HIST.races.length - 1], est = lvl === 'tract' || lvl === 'cb', T = {
+    work:() => 'What they lead, what passed, how they voted', voters:() => `${est ? 'About ' + nearly(v[6]) : fmt(v[6])} registered, ${pf(share(v, 0, 0), 0)} Democrats`, elections:() => r ? `${fmt(r[0])} voted in November 2026. Every race${lvl === 'boro' ? ' since 2024' : ', and a campaign plan'}` : 'Every race since 2024',
+    people:() => 'Race, income, rent, language and age', homes:() => a && a[DF.units] ? `${fmt(a[DF.units])} homes, ${pf(a[DF.u50] / a[DF.units] * 100, 0)} in big buildings` : 'Building types', conditions:() => 'What people report, and how it has changed', money:() => 'Grants to local groups this year'};
+  return `<nav class="more-rows" aria-label="More about this place">${tabs.filter(t => t !== 'overview').map(t => `<button type="button" data-tab="${t}"><span><b>${TABS[t]}</b><small>${T[t]()}</small></span><i aria-hidden="true"></i></button>`).join('')}</nav>`;
 }
 // a first draft of a field plan: ballots to expect, votes to win, doors to knock. Every number can be changed.
 const planState = {r:null, share:52, rate:15};
@@ -1549,24 +1643,25 @@ function repList(lvl, id) {
 function repHTML({k, d, r}) {
   const role = `${ROLE[k]} · ${LEVELS[k].short} ${d}`;
   if (r.vacant) return `<div class="rep"><div class="role">${esc(role)}</div><div class="name">Vacant</div><p class="caption">No one holds this seat now. The winner of the ${longDate(r.next_election)} election takes office in January.</p></div>`;
-  const contact = [r.phone ? `<span class="tnum">${esc(r.phone)}</span>` : '', r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '', r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">Website</a>` : ''].filter(Boolean).join('');
-  const notes = [];
+  const contact = [r.phone ? `<a href="tel:${esc(r.phone.replace(/[^0-9]/g, ''))}" class="tnum">${esc(r.phone)}</a>` : '', r.email ? `<a href="mailto:${esc(r.email)}">Email</a>` : '', r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">Website</a>` : ''].filter(Boolean).join('');
+  const notes = [], nt = r.next_term, x = roleOf(k, d), up = leads(x, r), next = role27(k, d, r);
   if (r.took_office_after_last_general) notes.push(`Took office after the ${k === 'cc' ? '2025' : '2024'} election, which ${esc(r.last_election.winner)} won.`);
-  if (r.filled_vacancy) notes.push('Won this seat on November 3, 2026, after it became vacant.');
   if (r.won_rest_of_term) notes.push(`Won the ${longDate(r.won_rest_of_term)} election for the rest of the term.`);
-  if (r.sworn) notes.push(`New term since ${longDate(r.sworn)}. Contact details will be added when the official roster posts them.`);
-  const nt = r.next_term;
-  if (nt && nt.new) notes.push(`${esc(nt.winner)} won this seat on November 3, 2026, and takes office ${longDate(nt.starts)}.`);
-  else if (nt && !r.filled_vacancy) notes.push('Won a new term on November 3, 2026.');
-  if (r.role_2027) notes.push(`${nt && nt.new ? esc(shortName(nt.winner)) + '’s role' : 'Role'} in the 2027 session: ${esc(r.role_2027)}.`);
-  return `<div class="rep"><div class="role">${esc(role)}${r.title ? ` · <b>${esc(r.title)}</b>` : ''}</div><div class="who">${face(`${k}-${d}`, r.name)}<div><div class="name">${esc(r.name)}${r.party ? `<span class="party p-${esc(r.party.slice(0, 3).toLowerCase())}">${esc(r.party)}</span>` : ''}</div>${socialRow(k, d, r.name)}</div></div>
-    ${contact ? `<div class="contact">${contact}</div>` : ''}${LAWMAKERS.includes(k) ? `<button type="button" class="link worklink" data-work="${k}:${d}">${k === 'cc' ? 'Bills and votes' : 'Bills'}</button>` : ''}${r.office ? `<p class="caption">${k === 'cd' ? 'Washington office' : 'District office'}: ${esc(r.office)}</p>` : ''}${notes.length ? `<p class="caption">${notes.join(' ')}</p>` : ''}</div>`;
+  if (r.filled_vacancy) notes.push('Won this seat on November 3, 2026, after it became vacant.');
+  if (r.sworn) notes.push(`New since ${longDate(r.sworn)}. Contact details will be added when the official roster posts them.`);
+  const rest = x ? x.com.filter(c => c[1] !== 'Chair' && c[1] !== 'Co-chair') : [], cau = x ? x.cau : [];
+  const more = (x && (x.com.length || cau.length) || r.office || notes.length) ? `<details class="repmore"><summary>${x && x.com.length ? `${counted(x.com.length, 'committee')} and office` : 'Office'}</summary>${x && x.com.length ? `<ul>${x.com.map(c => `<li>${k === 'cd' ? esc(c[0]) : `<button type="button" class="link" data-lawdlg="${k}:people:c-${esc(c[0])}">${esc(c[0])}</button>`}${c[1] !== 'Member' ? ` <b>${esc(c[1].toLowerCase())}</b>` : ''}</li>`).join('')}</ul>` : ''}${cau.length ? `<p class="caption">Also in: ${cau.map(c => esc(c[0]) + (c[1] !== 'Member' ? `, ${esc(c[1].toLowerCase())}` : '')).join('; ')}.</p>` : ''}${r.office ? `<p class="caption">${k === 'cd' ? 'Washington office' : 'District office'}: ${esc(r.office)}</p>` : ''}${notes.length ? `<p class="caption">${notes.join(' ')}</p>` : ''}</details>` : '';
+  const leaving = nt && nt.new ? `<p class="term"><b>Leaves office at the end of the year.</b> ${esc(nt.winner)} won this seat and takes office ${longDate(nt.starts)}.</p>` : '';
+  return `<div class="rep"><div class="role">${esc(role)}</div><div class="who">${face(`${k}-${d}`, r.name)}<div><div class="name">${esc(r.name)}${r.party ? `<span class="party p-${esc(r.party.slice(0, 3).toLowerCase())}">${esc(r.party)}</span>` : ''}</div>${up.length ? `<p class="leads">${up.map(esc).join('. ')}</p>` : ''}</div></div>
+    ${next ? `<p class="term">${nt && nt.new ? esc(shortName(nt.winner)) + '’s role' : 'New role'} in the 2027 session: <b>${esc(next)}</b>.</p>` : ''}${leaving || (termLine(k, d) ? `<p class="term">${termLine(k, d)}</p>` : '')}<div class="contact">${contact}${LAWMAKERS.includes(k) ? `<button type="button" class="link worklink" data-work="${k}:${d}">${k === 'cc' ? 'Bills and votes' : 'Bills'}</button>` : ''}</div>${socialRow(k, d, r.name)}${more}</div>`;
 }
+// the mayor, comptroller, public advocate and borough presidents: same two term rule, four year terms
+const cityTerm = c => { const y = ROLES && ROLES.city && ROLES.city[`${c.office}|${c.area}`]; return !y ? 'Next election: November 2029.' : y === 2029 ? '<b>Term limited.</b> Can’t run for this office in 2029.' : `Next election: November 2029. Can run one more time, and is term limited in ${y}.`; };
 function repsSection(lvl, id) {
   if (lvl === 'cb') return boardHTML(id);
-  if (lvl === 'boro') { const bp = (REPS.city || []).find(c => c.office === 'Borough President' && c.area === id); return bp ? `<div class="sec"><h3>Borough President</h3><div class="rep"><div class="name">${esc(bp.name)}</div><p class="caption">Elected November 2025.</p></div></div>` : ''; }
+  if (lvl === 'boro') { const bp = (REPS.city || []).find(c => c.office === 'Borough President' && c.area === id); return bp ? `<div class="rep"><div class="role">Borough President</div><div class="name">${esc(bp.name)}</div><p class="term">${cityTerm(bp)}</p></div>` : ''; }
   const list = repList(lvl, id); if (!list.length) return '';
-  return `<div class="sec"><h3>${list.length > 1 ? 'Representatives' : 'Representative'}</h3><div class="grid1">${list.map(repHTML).join('')}</div></div>`;
+  return list.length > 1 ? `<div class="sec"><h3>Representatives</h3><div class="grid1">${list.map(repHTML).join('')}</div></div>` : repHTML(list[0]);
 }
 function siteHTML(s, kind) {
   if (s == null) return '';
@@ -1586,16 +1681,10 @@ async function tabHTML(lvl, id, tab) {
   const u = AGG[lvl].get(id), v = u.v, st = state.status, ctx = unitCtx(lvl, id), city = cityCtx();
   if (tab === 'work') return workHTML(lvl, id);
   if (tab === 'overview') {
-    const a = doorsOf(lvl, id);
-    const tiles = [
-      tile('Registered voters', fmt(v[6]) + (lvl === 'tract' || lvl === 'cb' && BOARDS.split[id] ? '<small class="caption"> est.</small>' : ''), `${pf(share(v, 0, 0), 0)} Democrats · ${pf(share(v, 0, 1), 0)} Republicans`),
-      tile('Eligible voters', ctx ? fmtC(CIK.cvap, cval(CIK.cvap, ctx)) : '–', ctx ? `${fmtC(CIK.reg, cval(CIK.reg, ctx))} active voters per 100 eligible` : ''),
-      tile('Homes', a ? fmt(a[DF.units]) : '–', a && a[DF.units] >= 20 ? `${(v[13] / a[DF.units] * 100).toFixed(0)} active voters per 100 homes` : ''),
-      tile('Median household income', ctx ? fmtC(CIK.med_inc, cval(CIK.med_inc, ctx)) : '–', city ? `All of NYC: ${fmtC(CIK.med_inc, cval(CIK.med_inc, city))}` : '')
-    ].join('');
     const inside = lvl === 'ed' ? '' : lvl === 'tract' ? '' : overlapChips(lvl, u);
     const memberChips = lvl === 'ed' && EDM[id] ? `<div class="sec"><h3>Part of</h3><div class="chips">${['cc','ad','sd','cd'].filter(k => EDM[id][k] != null).map(k => `<button type="button" class="chip" data-goto="${k}:${EDM[id][k]}">${LEVELS[k].short} ${EDM[id][k]}</button>`).join('')}<button type="button" class="chip" data-goto="boro:${esc(EDM[id].boro)}">${esc(EDM[id].boro)}</button></div></div>` : '';
-    return plainWords(lvl, id) + spotlight(lvl, id) + repsSection(lvl, id) + (lvl === 'ed' ? pollSection(id) : '') + `<div class="sec"><h3>At a glance</h3><div class="tiles">${tiles}</div></div>` + memberChips + inside;
+    const picked = state.metric !== 'dem' ? spotlight(lvl, id) : '', big = ['cc','ad','sd','cd','cb'].includes(lvl);
+    return plainWords(lvl, id) + picked + (state.addr && state.addr.ed != null && ['cc','ad','sd','cd','ed'].includes(lvl) ? '' : repsSection(lvl, id)) + (lvl === 'ed' ? pollSection(id) : '') + (big ? '<div class="sec" id="stand"><h3>What stands out here</h3><p class="caption">Loading</p></div>' : '') + moreRows(lvl, id, tabsFor(lvl)) + memberChips + inside;
   }
   if (tab === 'voters') {
     const o = st * 7, rows = PARTIES.map((p, i) => `<div class="stat"><span>${PNAME[p]}</span><b>${fmt(v[o + i])} <small>${pf(share(v, st, i))} · NYC ${pf(share(CITY, st, i))}</small></b></div>`).join('');
@@ -1603,6 +1692,7 @@ async function tabHTML(lvl, id, tab) {
       <div class="sec"><h3>By party</h3><div class="stats">${rows}</div></div>
       <div class="sec"><h3>More</h3><div class="stats"><div class="stat"><span>Democrats minus Republicans</span><b>${gap(metricValue(v, 'margin', st))} <small>NYC ${gap(metricValue(CITY, 'margin', st))}</small></b></div>
       <div class="stat"><span>Inactive voters</span><b>${pf(v[6] ? v[20] / v[6] * 100 : null)} <small>NYC ${pf(CITY[20] / CITY[6] * 100)}</small></b></div>
+      ${ctx ? `<div class="stat"><span>Adult citizens, who can register</span><b>${fmtC(CIK.cvap, cval(CIK.cvap, ctx))}</b></div>` : ''}
       ${lvl !== 'tract' ? `<div class="stat"><span>Election districts</span><b>${fmt(u.eds.length)}</b></div>` : ''}</div></div>
       <p class="caption">Switch between all, active and inactive voters in the card on the map.</p>`;
   }
@@ -1744,9 +1834,10 @@ function wireSheet(root) {
   root.querySelectorAll('[data-polls]').forEach(b => b.addEventListener('click', async () => { if (!state.polls.has('eday')) { state.polls.add('eday'); await setPolls('eday', true); renderLineToggles(); writeHash(); } const l = layerById.get(state.focus.id); if (l) fitTo(l.getBounds(), 15, true); }));
   root.querySelectorAll('[data-fundlist]').forEach(b => b.addEventListener('click', () => openFundList(+b.dataset.fundlist)));
   root.querySelectorAll('[data-all]').forEach(b => b.addEventListener('click', () => openCompare([state.focus.id])));
-  root.querySelectorAll('.hist[data-race]').forEach(b => b.addEventListener('click', () => { const [e, c] = JSON.parse(b.dataset.race); state.res.round = '1'; pickRace(e, c, 'lead'); }));
-  const ce = root.querySelector('#cmpEl'); if (ce) ce.addEventListener('click', () => { state.res.round = '1'; const f = state.focus; pickRace('2026-general', 'governor-lieutenant-governor-nyc', 'change', 'Kathy C. Hochul / Adrienne E. Adams').then(() => { if (f && !state.focus) focusPlace(f.lvl, f.id, {keepTab:true}); if (NARROW()) $('#layerCard').scrollIntoView({block:'start'}); }); });
-  wireTrend(root); wirePlan(root);
+  root.querySelectorAll('.hist[data-race]').forEach(b => b.addEventListener('click', () => { const [e, c] = JSON.parse(b.dataset.race); state.res.round = '1'; pickRace(e, c, 'lead'); mapOpen(true); }));
+  const ce = root.querySelector('#cmpEl'); if (ce) ce.addEventListener('click', () => { state.res.round = '1'; const f = state.focus; pickRace('2026-general', 'governor-lieutenant-governor-nyc', 'change', 'Kathy C. Hochul / Adrienne E. Adams').then(() => { if (f && !state.focus) focusPlace(f.lvl, f.id, {keepTab:true}); mapOpen(true); }); });
+  wireTrend(root); wirePlan(root); wireStand(root);
+  root.querySelectorAll('.more-rows [data-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; renderSheet().then(() => { if (NARROW()) $('#sheetTabs').scrollIntoView({block:'start'}); else $('#sheetBody').scrollTop = 0; }); }));
   const box = root.querySelector('#racesBox');
   if (box) { const fc = state.focus, tok = sheetToken; racesHTML(fc.lvl, fc.id).then(h => { if (tok === sheetToken) { box.innerHTML = h; box.querySelectorAll('[data-race]').forEach(b => b.addEventListener('click', () => { const [e, c] = JSON.parse(b.dataset.race); state.res.round = '1'; pickRace(e, c, 'lead'); })); } }).catch(() => { box.innerHTML = '<p class="caption">Results didn’t load. Try again.</p>'; }); }
 }
@@ -1777,7 +1868,7 @@ const tidyAddr = t => String(t).replace(/, USA$/, '').replace(/^[^,]*/, a => a.r
 const noUnit = t => t.replace(/[,\s]+(?:apt|apartment|unit|suite|ste|floor|fl|rm|room)\b\.?\s*#?\s*[\w-]+|\s*#\s*[\w-]+/gi, '');
 async function gotoAddress(label, lat, lng, zip) {
   dropHood();
-  await Promise.all([loadEds(), POLLS_ON ? loadPolls() : null, loadBoards().catch(() => null), loadSocial(), loadTracts().catch(() => null), zip ? loadDon().catch(() => null) : null]);
+  await Promise.all([loadEds(), POLLS_ON ? loadPolls() : null, loadBoards().catch(() => null), loadSocial(), loadRoles(), loadTracts().catch(() => null), zip ? loadDon().catch(() => null) : null]);
   const ed = findIn(FEAT.ed, lng, lat, f => f.properties.id), tract = FEAT.tract ? findIn(FEAT.tract, lng, lat, f => f.properties.GEOID) : null;
   const cb = FEAT.cb ? findIn(FEAT.cb, lng, lat, f => f.properties.cb) : null;
   state.addr = {label, ll:[lat, lng], ed, tract, cb, zip: zip ? zipArea(zip) : null};
@@ -1786,7 +1877,7 @@ async function gotoAddress(label, lat, lng, zip) {
   const id = translateFocus({lvl:'ed', id:ed}, lvl);
   map.flyTo([lat, lng], Math.max(map.getZoom(), 15), {duration:.7, animate:!CALM});
   if (id != null) await focusPlace(lvl, id, {keepAddr:true}); else { renderSheet(); renderLabels(); }
-  if (NARROW()) toast(POLLS_ON ? 'Your poll site and representatives are below the map.' : 'Your representatives are below the map.');
+  if (NARROW()) { mapOpen(false); scrollTo({top:0}); }
 }
 // ---------- neighborhoods ----------
 // City Planning's names. Each one opens the districts that cover it, by share of its residents.
@@ -1814,7 +1905,7 @@ async function gotoHood(key, quiet) {
   if (!quiet) { restyle(); renderSheet(); writeHash(); }
   if (!state.focus) fitTo(hoodLayer.getBounds(), 15, !quiet);
   renderLabels();
-  if (NARROW() && !quiet) toast('Its districts are below the map.');
+  if (NARROW() && !quiet) { mapOpen(false); scrollTo({top:0}); }
 }
 function renderHood(el) {
   const h = state.hood, a = h.area, fc = state.focus; el.hidden = false; el.className = 'addr';
@@ -2010,17 +2101,19 @@ async function workHTML(k, id) {
     <button type="button" class="btn" data-lawdlg="${k}:members">Compare all ${D.who.size} NYC members</button>${lawSource(D)}`;
 }
 // the full view: topics and trends, every member, every bill
-const LD = {k:'cc', view:'topics', topic:'', who:'', status:'', q:'', sort:1, dir:-1, rows:[]};
+const LD = {k:'cc', view:'people', topic:'', who:'', status:'', q:'', sort:1, dir:-1, rows:[]};
 async function openLaws(spec) {
-  const [k, view, topic, who] = spec.split(':'); Object.assign(LD, {k:LAWMAKERS.includes(k) ? k : 'cc', view:['topics','members','bills','no',...(k === 'cc' ? ['bill','hearings'] : [])].includes(view) ? view : 'topics', topic:topic || '', who:who || '', status:'', q:'', sort:1, dir:-1});
+  const [k, view, topic, who] = spec.split(':'); Object.assign(LD, {k:k === 'cd' || LAWMAKERS.includes(k) ? k : 'cc', view:k === 'cd' ? 'people' : ['people','topics','members','bills','no',...(k === 'cc' ? ['bill','hearings'] : [])].includes(view) ? view : 'people', topic:view === 'bills' && topic === 'ready' ? '' : topic || '', who:who || '', status:topic === 'ready' ? 'ready' : '', q:'', sort:1, dir:-1});
   if (!$('#lawsDlg').open) $('#lawsDlg').showModal();
   await drawLaws(); $('#lawsBody').scrollTop = 0;
 }
 async function drawLaws() {
   state.laws = [LD.k, LD.view, LD.topic, LD.who].join(':').replace(/:+$/, ''); writeHash();
-  const body = $('#lawsBody'), k = LD.k; $('#lawsNav').innerHTML = `<div class="topics" role="group" aria-label="Which body">${LAWMAKERS.map(x => `<button type="button" aria-pressed="${x === k}" data-lb="${x}">${HOUSE[x]}</button>`).join('')}</div><div class="chips">${[['topics','Topics'],['members','Members'],['bills','Find a bill'], ...(k === 'cc' ? [['hearings','Hearings']] : [])].map(([v, t]) => `<button type="button" class="chip" aria-pressed="${v === LD.view || v === 'bills' && ['no','bill'].includes(LD.view)}" data-lv="${v}">${t}</button>`).join('')}</div>`;
-  $$('#lawsNav [data-lb]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {k:b.dataset.lb, topic:'', who:'', status:'', view:['no','bill','hearings'].includes(LD.view) ? 'bills' : LD.view, sort:1, dir:-1}); drawLaws(); }));
+  const body = $('#lawsBody'), k = LD.k, tab = LD.view === 'people' || LD.view === 'members' ? 'people' : LD.view === 'hearings' ? 'hearings' : 'bills';
+  $('#lawsNav').innerHTML = `<div class="topics" role="group" aria-label="Which body">${['cc','ad','sd','cd'].map(x => `<button type="button" aria-pressed="${x === k}" data-lb="${x}">${x === 'cd' ? 'Congress' : HOUSE[x]}</button>`).join('')}</div>${k === 'cd' ? '' : `<div class="chips">${[['people','People'], ['bills','Bills'], ...(k === 'cc' ? [['hearings','Hearings']] : [])].map(([v, t]) => `<button type="button" class="chip" aria-pressed="${v === tab}" data-lv="${v}">${t}</button>`).join('')}</div>`}`;
+  $$('#lawsNav [data-lb]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {k:b.dataset.lb, topic:'', who:'', status:'', view:b.dataset.lb === 'cd' ? 'people' : ['no','bill','hearings','topics'].includes(LD.view) ? 'bills' : LD.view, sort:1, dir:-1}); drawLaws(); }));
   $$('#lawsNav [data-lv]').forEach(b => b.addEventListener('click', () => { Object.assign(LD, {view:b.dataset.lv, topic:'', who:'', status:'', q:'', sort:1, dir:-1}); drawLaws(); }));
+  if (LD.view === 'people') { await loadRoles(); if (LD.view === 'people' && LD.k === k) lawPeople(body); return; }
   let D; try { D = await loadLaws(k); if (k !== 'cc' && D.bills.length < 100 && D.sessions[1]) D = await loadLaws(k, D.sessions[1]); } catch (e) { body.innerHTML = '<p class="caption">Bills didn’t load. Try again in a minute.</p>'; $('#lawsNote').textContent = ''; return; }
   if (k !== LD.k) return;
   $('#lawsNote').textContent = `${k === 'cc' ? 'City Council' : 'NYC members of the ' + HOUSE[k]}, ${D.label}. Updated ${shortDay(D.updated.slice(0, 10))}.`;
@@ -2055,7 +2148,8 @@ function lawBills(D, el) {
   el.innerHTML = `<div class="lawfilters"><input type="search" class="field" id="lawQ" placeholder="Word in the title, bill number or sponsor" aria-label="Find a bill" value="${esc(LD.q)}">
     <select class="field" id="lawT" aria-label="Topic">${opt('', 'Every topic', LD.topic)}${D.topics.map((t, i) => [t, i]).sort((a, b) => a[0].localeCompare(b[0])).map(([t, i]) => opt(i, t, LD.topic)).join('')}</select>
     <select class="field" id="lawS" aria-label="Status">${opt('', 'Any status', LD.status)}${LAW_ORDER.filter(s => used.has(s)).map(s => opt(s, lab[s], LD.status)).join('')}${D.k === 'cc' ? opt('ready', `${PASS} or more sponsors, no vote yet`, LD.status) : ''}</select>
-    <select class="field" id="lawW" aria-label="Member">${opt('', 'Every member', LD.who)}${[...D.who.keys()].sort((a, b) => a - b).map(d => opt(d, `${REPS[D.k][String(d)].name}, ${d}`, LD.who)).join('')}</select></div><div id="lawHits"></div>`;
+    <select class="field" id="lawW" aria-label="Member">${opt('', 'Every member', LD.who)}${[...D.who.keys()].sort((a, b) => a - b).map(d => opt(d, `${REPS[D.k][String(d)].name}, ${d}`, LD.who)).join('')}</select></div><div id="lawHits"></div>${LD.topic === '' && !LD.who && !no ? '<button type="button" class="link" id="byTopic">See every topic and what’s growing</button>' : ''}`;
+  const bt = $('#byTopic'); if (bt) bt.addEventListener('click', () => { Object.assign(LD, {view:'topics'}); drawLaws(); });
   const text = (X, b) => norm(`${b[1]} ${b[0]} ${b[2] >= 0 ? X.people[b[2]] : ''}`);
   let turn = 0;
   const pool = no ? memberWork(D, LD.who).no.map(v => D.bills[v[0]]) : D.bills;
@@ -2103,12 +2197,31 @@ async function lawHearings(D, el) {
   LD.rows = [['date','time','meeting','place','item','title','link'], ...L.flatMap(m => (m[6].length ? m[6] : [['', '']]).map(x => [m[0], m[1], m[2], m[3], x[0], x[1], m[4]]))];
   el.innerHTML = `<p class="lead">Anyone can speak at a committee hearing. Show up in person, or <a href="https://council.nyc.gov/testify/" target="_blank" rel="noopener">sign up to speak by Zoom</a>. You can also send written testimony until 72 hours after it ends. Land use hearings have their own sign-up.</p>${days.map(d => `<h4>${esc(clockDay(d))}</h4><ul class="bills">${L.filter(m => m[0] === d).map(m => `<li><a href="${esc(m[4])}" target="_blank" rel="noopener">${esc(m[2] === 'City Council' ? 'Full Council meeting' : m[2])}</a><div class="caption">${esc(m[1])} · ${esc(plainAgenda(m[3]))}${m[5] ? ` · ${esc(plainAgenda(m[5]))}` : ''}</div>${m[6].length ? `<ul class="agenda">${m[6].map(x => `<li>${short(x[0]) ? `<button type="button" class="link" ${short(x[0])}>${esc(x[1])}</button>` : esc(plainAgenda(x[1]))}</li>`).join('')}</ul>` : '<div class="caption">The agenda is on the official page when it’s ready</div>'}</li>`).join('')}</ul>`).join('') || '<p class="caption">Nothing on the calendar right now.</p>'}<p class="caption">From the Council’s calendar, updated ${shortDay(H.updated.slice(0, 10))}. Times and rooms can change, so check the official page before you go. Postponed meetings are left out.</p>`;
 }
+// who holds each seat, what they lead, and when they can last run
+function lawPeople(el) {
+  const k = LD.k, body = k === 'cd' ? 'Congress' : HOUSE[k], seats = Object.entries(REPS[k]).filter(([, r]) => !r.vacant).map(([d, r]) => ({d:+d, r, x:roleOf(k, d)})), out = seats.filter(s => s.x && s.x.limit === 2029), names = [...new Set(seats.flatMap(s => s.x ? s.x.com.map(c => c[0]) : []))].sort();
+  const com = LD.topic.startsWith('c-') ? LD.topic.slice(2) : '', y = seats.length ? seats[0].r.next_election.slice(0, 4) : '';
+  const rank = {Chair:0, 'Co-chair':1, 'Vice chair':2, 'Vice co-chair':3, 'Ranking member':4, Member:9}, at = s => (s.x && s.x.com.find(c => c[0] === com) || [])[1];
+  let L = LD.topic === 'out' ? out : LD.topic === 'again' ? seats.filter(s => s.x && s.x.limit && s.x.limit > 2029) : LD.topic === 'lead' ? seats.filter(s => leads(s.x, s.r).length) : com ? seats.filter(at) : seats;
+  L = [...L].sort((a, b) => com ? (rank[at(a)] ?? 8) - (rank[at(b)] ?? 8) || a.d - b.d : a.d - b.d);
+  const opt = (v, t) => `<option value="${esc(v)}" ${v === LD.topic ? 'selected' : ''}>${esc(t)}</option>`, strip = t => t.replace(/<[^>]+>/g, '');
+  LD.rows = [['district','member','party','leadership','committees','next_election','term_limited_in'], ...L.map(s => [s.d, s.r.name, s.r.party, leads(s.x, s.r).join('; '), s.x ? s.x.com.map(c => c[0] + (c[1] === 'Member' ? '' : ` (${c[1].toLowerCase()})`)).join('; ') : '', s.r.next_election || '', k === 'cc' ? s.x && s.x.limit || '' : 'no limit'])];
+  const city = k === 'cc' && ROLES.city ? (REPS.city || []).filter(c => ROLES.city[`${c.office}|${c.area}`] === 2029).map(c => `${c.office === 'Borough President' ? `${c.area} Borough President` : c.office} ${c.name}`) : [];
+  el.innerHTML = `<p class="lead">${k === 'cc' ? `All 51 seats are up in November ${y}. <b>${out.length} members are term limited</b> and can’t run for the Council then.` : `Every ${k === 'cd' ? 'House' : body.replace('State ', '')} seat is up in November ${y}. These offices have no term limit.`}</p>
+    <select class="field pfil" id="pFil" aria-label="Who to show">${opt('', 'Everyone')}${k === 'cc' ? opt('out', 'Term limited in 2029') + opt('again', 'Can run again in 2029') : ''}${opt('lead', 'Leaders and committee chairs')}<optgroup label="On a committee">${names.map(n => opt('c-' + n, n)).join('')}</optgroup></select>
+    <ul class="people">${L.map(s => { const t = termLine(k, s.d), l = leads(s.x, s.r), nt = s.r.next_term; return `<li><button type="button" class="link" data-goperson="${s.d}">${esc(s.r.name)}</button><span class="caption">District ${s.d}${s.r.party ? ` · ${esc(s.r.party)}` : ''}</span><span class="pl">${com ? `<b>${esc(at(s) === 'Member' ? 'Member' : at(s))}</b>` : l.map(esc).join('. ')}</span><span class="pt2">${nt && nt.new ? `Leaving. ${esc(nt.winner)} takes office ${longDate(nt.starts)}.` : k === 'cc' ? t : ''}</span></li>`; }).join('') || '<li class="caption">No one fits that.</li>'}</ul>
+    ${city.length ? `<p class="caption">Also term limited in 2029: ${esc(listOf(city))}.</p>` : ''}
+    <p class="caption">${k === 'cc' ? 'City officials can serve two full terms in a row, then must sit out at least one. Two back to back two year terms, like 2022 to 2025, count as one. ' : ''}${{cc:'Committees and terms come from the Council’s Legistar API.', ad:'Committees come from each member’s page on nyassembly.gov.', sd:'Committees come from the State Senate’s Open Legislation API.', cd:'Committees come from the congress-legislators project, built from the House Clerk’s lists.'}[k]}${ROLES.updated && ROLES.updated[k] ? ` Updated ${shortDay(ROLES.updated[k].slice(0, 10))}.` : ''} ${k === 'cd' ? '' : '<button type="button" class="link" id="pCount">Compare bill counts</button>'}</p>`;
+  $('#lawsNote').textContent = counted(L.length, 'member');
+  $('#pFil').addEventListener('change', e => { LD.topic = e.target.value; state.laws = [LD.k, LD.view, LD.topic].join(':').replace(/:+$/, ''); writeHash(); lawPeople(el); $('#pFil').focus(); });
+  el.querySelectorAll('[data-goperson]').forEach(b => b.addEventListener('click', () => { $('#lawsDlg').close(); focusPlace(k, +b.dataset.goperson, {zoom:true}); }));
+  const pc = $('#pCount'); if (pc) pc.addEventListener('click', () => { Object.assign(LD, {view:'members', topic:'', sort:1, dir:-1}); drawLaws(); });
+}
 async function goWork(k, d) { if ($('#lawsDlg').open) $('#lawsDlg').close(); await focusPlace(k, d, {zoom:true, keepAddr:true, keepHood:true}); state.tab = 'work'; await renderSheet(); if (NARROW()) $('#sheetTabs').scrollIntoView({block:'start'}); }
-document.addEventListener('click', e => { const f = e.target.closest('[data-find]'); if (f) { if ($('#lawsDlg').open) $('#lawsDlg').close(); state.level = 'ed'; openFind(f.dataset.find); } });
-$('#findBtn').addEventListener('click', () => { if (state.find) { clearFocus(); return; } const f = state.focus; state.level = 'ed'; openFind(f && ['cc','ad','sd','cb','boro'].includes(f.lvl) ? `${f.lvl}:${f.id}` : ''); });
+document.addEventListener('click', e => { const f = e.target.closest('[data-find]'); if (f) { if ($('#lawsDlg').open) $('#lawsDlg').close(); openFind(f.dataset.find, f.dataset.by || 'ed'); } });
 document.addEventListener('click', e => { const w = e.target.closest('[data-work]'), l = e.target.closest('[data-lawdlg]'); if (w) { const [k, d] = w.dataset.work.split(':'); goWork(k, +d); } else if (l) openLaws(l.dataset.lawdlg); });
 $('#lawsDlg').addEventListener('close', () => { state.laws = null; writeHash(); });
-$('#lawsBtn').addEventListener('click', () => openLaws('cc:topics'));
+$('#lawsBtn').addEventListener('click', () => openLaws(state.focus && ['cc','ad','sd','cd'].includes(state.focus.lvl) ? `${state.focus.lvl}:people` : 'cc:people'));
 $('#lawsDl').addEventListener('click', () => saveCsv(`nyc_${LD.k === 'cc' ? 'city_council' : LD.k === 'ad' ? 'state_assembly' : 'state_senate'}_${LD.view === 'no' ? 'no_votes' : LD.view}.csv`, LD.rows));
 
 // ---------- downloads ----------
@@ -2242,13 +2355,40 @@ function topicMatches(t) {
   const bills = [{g:'Bills', label:`Bills about “${t}”`, sub:'City Council, State Assembly and State Senate', run:() => { openLaws('cc:bills').then(() => { LD.q = t; drawLaws(); }); }}];
   return [...hits.filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).slice(0, 4), ...races.sort((a, b) => b[1] - a[1]).slice(0, 4)].map(([it]) => it).concat(HOODX || hoodsFailed ? bills : []);
 }
+// plain questions: spot what is being asked for and where, then hand over a ranked list. Word rules, no AI, nothing leaves the browser
+const ASK = [
+  [/(low|lowest|fewest|least|worst|poor)\b.*(turnout|vot(e|ed|ing|er turnout)\b)|(didn.?t|did not|don.?t|not) vote|non.?voters?/, 'h:3:t','le'], [/(high|highest|best|most)\b.*(turnout|voted\b)/, 'h:3:t','ge'], [/turnout/, 'h:3:t','le'],
+  [/unregistered|not registered|register(ed)? to vote|registration/, 'c:reg','le'], [/no party|independents?|unaffiliated|swing voters?/, 'blank','ge'], [/democrats?\b/, 'dem','ge'], [/republicans?\b|gop\b/, 'rep','ge'],
+  [/\bheat|hot water|boiler/, 'k:311_heat','ge'], [/evict/, 'k:evict_evict','ge'], [/\brats?\b|rodent|mice\b|mouse/, 'k:311_rodent','ge'], [/noise|loud/, 'k:311_noise','ge'], [/trash|garbage|dumping|litter|dirty/, 'k:311_trash','ge'], [/illegal(ly)? park|parking|blocked drive/, 'k:311_parking','ge'], [/homeless|encampment/, 'k:311_homeless','ge'], [/pothole|sidewalk|street ?lights?/, 'k:311_street','ge'],
+  [/violations?|bad landlord|unsafe building|hazard/, 'k:hpd_c','ge'], [/repairs?\b|\bmold|leaks?\b/, 'k:311_housing','ge'], [/violent|violence|robber|assault|shooting/, 'k:nypd_violent','ge'], [/burglar|theft|stolen|larceny/, 'k:nypd_property','ge'],
+  [/seniors?\b|elderly|older|retire/, 'c:age65p','ge'], [/renters?\b|tenants?\b/, 'c:renter','ge'], [/low.?income|poorest|poverty|lowest income/, 'c:med_inc','le'], [/wealth|rich(est)?\b|high.?income|highest income/, 'c:med_inc','ge'], [/immigrants?|foreign.?born|born outside/, 'c:fborn','ge'], [/nycha|public housing/, 'f:pnycha','ge'], [/big buildings?|high.?rise|towers?\b/, 'f:p50','ge']
+];
+function askPlace(t) {   // "in council 28", "in the bronx", "in astoria"
+  const m = t.match(/\b(council|cc|assembly|ad|senate|sd)(?:\s*district)?\s*#?\s*(\d{1,2})\b/); if (m) { const l = {council:'cc', cc:'cc', assembly:'ad', ad:'ad', senate:'sd', sd:'sd'}[m[1]]; if (AGG[l].has(+m[2])) return `${l}:${+m[2]}`; }
+  const b = [...AGG.boro.keys()].find(k => t.includes(k.toLowerCase())); if (b) return 'boro:' + b;
+  const h = t.match(/\b(?:in|near|around)\s+(.{3,})$/), hit = h && HOODX ? hoodMatches(h[1].replace(/^the\s+/, ''))[0] : null; if (hit) { const k = HOODX.keys.find(x => x.n === hit.label); return k ? { hood:k.n, spec:`cc:${HOODX.areas[k.a].cc[0][0]}` } : ''; }
+  return '';
+}
+function askMatches(text) {
+  const t = norm(text), out = []; if (t.length < 3 || /^\d+$/.test(t)) return out;
+  if (/term.?limit|run again|re.?elect|up for|next election|who.*running/.test(t)) out.push({g:'Answers', label:'Who can run again, and who is term limited', sub:'City Council, Assembly, Senate and Congress', run:() => openLaws('cc:people')});
+  if (/hearing|testif|testimony|public meeting/.test(t)) out.push({g:'Answers', label:'Council hearings coming up', sub:'Dates, agendas and how to speak', run:() => openLaws('cc:hearings')});
+  if (ROLES && ROLES.cc && /committee|chair/.test(t)) { const w = t.replace(/who|is|the|on|of|for|committees?|chair(s|ed|person)?|council|assembly|senate|members?/g, ' ').split(/\s+/).filter(x => x.length > 2); if (w.length) for (const k of ['cc','ad','sd','cd']) { const names = [...new Set(Object.values(ROLES[k] || {}).flatMap(x => x.com.map(c => c[0])))].filter(n => w.every(x => norm(n).includes(x))).sort((a, b) => norm(b).startsWith(w[0]) - norm(a).startsWith(w[0])); for (const n of names.slice(0, 2)) out.push({g:'Answers', label:`${n} committee`, sub:`${k === 'cd' ? 'Congress' : HOUSE[k]}: chair and members`, run:() => openLaws(`${k}:people:c-${n}`)}); } else out.push({g:'Answers', label:'Leaders and committee chairs', sub:'City Council', run:() => openLaws('cc:people:lead')}); }
+  let rest = t; const goals = []; for (const [re, m, op] of ASK) { if (goals.length < 2 && re.test(rest) && !goals.some(g => g[0] === m)) { goals.push([m, op]); rest = rest.replace(re, ' '); } }
+  if (goals.length) {
+    const w = askPlace(t), spec = typeof w === 'string' ? w : w.spec, small = spec && !spec.startsWith('boro'), votes = goals.some(([m]) => m.startsWith('h:')), lvl = small ? 'ed' : votes || goals.some(([m]) => ['blank','dem','rep','c:reg'].includes(m)) ? 'cc' : 'cb', n = small ? 25 : spec ? 5 : 10;
+    const where = !w ? '' : typeof w === 'object' ? ` around ${w.hood}` : ` in ${spec === 'boro:Bronx' ? 'the ' : ''}${unitLong(...(([l, ...r]) => [l, isId(l, r.join(':'))])(spec.split(':')))}`;
+    out.push({g:'Answers', label:upper(goals.map(g => goalText(...g)).join(' and ')) + where, sub:`Top ${n} ${LEVELS[lvl].plural}, on the map${typeof w === 'object' ? `, in Council District ${spec.slice(3)}` : ''}`, run:() => openFind({within:spec, top:n, rules:goals.map(([m, op]) => [m, op, null])}, lvl)});
+  }
+  return out.slice(0, 5);
+}
 function renderSuggest(items, note) {
   qItems = items; qActive = items.length ? 0 : -1;
   if (!q.value.trim()) { qList.hidden = true; q.setAttribute('aria-expanded', 'false'); return; }
   let g = '', html = '';
   items.forEach((it, i) => { if (it.g !== g) { g = it.g; html += `<li class="grp" role="presentation">${esc(g)}</li>`; } html += `<li class="opt" role="option" id="qo${i}" aria-selected="${i === qActive}" data-i="${i}"><span><span class="lab">${esc(it.label)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ''}</span>${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ''}</li>`; });
   if (note) html += `<li class="none">${note}</li>`;
-  else if (!items.length) html += '<li class="none">No match. Try a street address, a neighborhood, “Council 28”, “23001”, a ZIP code, a name, or a topic like “evictions”.</li>';
+  else if (!items.length) html += '<li class="none">No match. Try a street address, a neighborhood, a name, “Council 28”, or a question like “most evictions in the Bronx”.</li>';
   qList.innerHTML = html; qList.hidden = false; q.setAttribute('aria-expanded', 'true');
   $$('#qList [data-i]').forEach(li => li.addEventListener('mousedown', e => { e.preventDefault(); pick(+li.dataset.i); }));
 }
@@ -2256,7 +2396,7 @@ function pick(i) { const it = qItems[i]; if (!it) return; qList.hidden = true; q
 q.addEventListener('input', () => {
   const text = q.value.trim(); clearTimeout(qTimer); if (qAbort) qAbort.abort();
   if (!HOODX && text) loadHoods().then(() => { if (q.value.trim() === text && document.activeElement === q) q.dispatchEvent(new Event('input')); }).catch(() => { hoodsFailed = true; });
-  const pm = placeMatches(text), local = [...pm.filter(p => p.g === 'Places'), ...hoodMatches(text), ...pm.filter(p => p.g !== 'Places'), ...topicMatches(text)];
+  const pm = placeMatches(text), asked = askMatches(text), local = [...pm.filter(p => p.g === 'Places'), ...asked, ...hoodMatches(text), ...pm.filter(p => p.g !== 'Places'), ...(asked.length ? text.split(/\s+/).length > 2 ? [] : topicMatches(text).slice(0, 3) : topicMatches(text))];
   const looksAddress = text.length >= 4 && /\d/.test(text) && /[a-z]/i.test(text) && !LEVEL_WORDS.some(([re]) => re.test(text));
   if (!looksAddress) { renderSuggest(local); return; }
   renderSuggest(local, 'Looking up addresses');
@@ -2282,7 +2422,7 @@ q.addEventListener('keydown', e => {
   else if (e.key === 'Escape') qList.hidden = true;
 });
 q.addEventListener('blur', () => setTimeout(() => { if (document.activeElement === q) return; qList.hidden = true; q.setAttribute('aria-expanded', 'false'); }, 150));
-q.addEventListener('focus', () => { loadHoods().catch(() => {}); if (q.value.trim() && !state.addr) q.dispatchEvent(new Event('input')); });
+q.addEventListener('focus', () => { loadHoods().catch(() => {}); loadRoles(); if (q.value.trim() && !state.addr) q.dispatchEvent(new Event('input')); });
 
 // ---------- dialogs, share, theme ----------
 $$('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
@@ -2300,7 +2440,6 @@ async function copyLink() {
   try { await navigator.clipboard.writeText(location.href); toast('Link copied. It opens this exact view.'); }
   catch (e) { toast('Copy the address bar to share this view.'); }
 }
-$('#shareBtn').addEventListener('click', copyLink);
 const onTheme = () => { readTheme(); setTiles(); refreshMap(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onTheme);
 new MutationObserver(onTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
@@ -2320,7 +2459,7 @@ if (state.focus) await needLevel(state.focus.lvl).catch(() => { state.focus = nu
 if (state.focus && state.focus.lvl !== state.level) state.focus = null;
 state.cmp[state.level] = state.cmp[state.level].filter(id => AGG[state.level].has(id));
 $('#loading').remove(); document.body.classList.remove('booting');
-if (NARROW()) $('#q').placeholder = 'Your address or neighborhood';
+if (NARROW()) $('#q').placeholder = 'Address, name or question';
 renderLineToggles();
 for (const k of state.lines) setLine(k, true);
 for (const k of state.polls) setPolls(k, true);
@@ -2356,5 +2495,5 @@ if (!net.saveData && !/2g|3g/.test(net.effectiveType || '')) idle(async () => {
   for (const get of [loadCensus, loadDoors, loadEds, ...(POLLS_ON ? [loadPolls] : [])]) { try { await get(); } catch (e) { return; } }   // one at a time, so a tap never waits behind these
 });
 if (state.laws) openLaws(state.laws);
-if (state.find) { const f = state.focus, F = state.find; await openFind(F.within, F.rules); if (f && state.find) focusPlace(f.lvl, f.id, {zoom:true}); }
+if (state.find) { const f = state.focus, F = state.find; await openFind(F, state.level); if (f && state.find) focusPlace(f.lvl, f.id, {zoom:true}); }
 })();

@@ -25,27 +25,29 @@
     <div class="brand"><h1>Open NYC</h1><span>Every district, in plain numbers</span></div>
     <div class="omni" role="search">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search an address, neighborhood, district, person or topic" aria-label="Search" aria-controls="qList" aria-expanded="false" role="combobox" aria-autocomplete="list">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Ask a question, or type an address, name or district" aria-label="Search" aria-controls="qList" aria-expanded="false" role="combobox" aria-autocomplete="list">
       <ul id="qList" class="suggest" role="listbox" hidden></ul>
     </div>
     <div class="top-actions">
-      <button class="btn ghost" id="findBtn" type="button">Find places</button>
       <button class="btn ghost" id="lawsBtn" type="button">Lawmakers</button>
-      <button class="btn ghost" id="shareBtn" type="button">Copy link</button>
-      <button class="btn ghost" id="aboutBtn" type="button"><span class="wide-only">About the data</span><span class="narrow-only">About</span></button>
+      <button class="btn ghost" id="aboutBtn" type="button">About</button>
     </div>
   </header>
 
   <main class="stage">
-    <div id="map" role="region" aria-label="Map of New York City. Use the search box to reach any place by keyboard."></div>
+    <div class="mapbox" id="mapBox">
+      <div id="map" role="region" aria-label="Map of New York City. Use the search box to reach any place by keyboard."></div>
+      <button type="button" id="mapCover" tabindex="-1" aria-hidden="true"></button>
+      <button type="button" class="btn sm" id="mapBtn" aria-expanded="false">Open map</button>
+    </div>
     <div class="loading" id="loading">Loading the map</div>
     <div class="tip" id="tip" hidden></div>
 
     <section class="card layer" id="layerCard" aria-label="What the map shows" tabindex="-1">
       <div class="layer-head">
+        <h2 class="layer-title" id="layerTitle">Loading</h2>
         <div class="topics" id="topics" role="tablist" aria-label="Topic"></div>
         <div class="picks" id="picks"></div>
-        <h2 class="layer-title" id="layerTitle">Loading</h2>
         <label class="layer-by"><span>Shown by</span><select id="levelSel" aria-label="Show the city by"></select></label>
         <p class="caption" id="layerDesc"></p>
       </div>
@@ -56,6 +58,7 @@
         <p class="src" id="layerSrc"></p>
       </div>
       <div class="layer-foot">
+        <button type="button" class="link" id="mapMore" aria-expanded="false" aria-controls="layerCard">Change what the map shows</button>
         <details id="mapExtras"><summary>District lines</summary><div><div class="chips" id="lineToggles"></div></div></details>
       </div>
     </section>
@@ -105,7 +108,7 @@
 
 <dialog id="lawsDlg" class="dlg wide" aria-labelledby="lawsTitle">
   <div class="dlg-head">
-    <h2 id="lawsTitle">What lawmakers are working on</h2>
+    <h2 id="lawsTitle">Lawmakers</h2>
     <button class="x" type="button" data-close aria-label="Close">×</button>
   </div>
   <div class="lawsnav" id="lawsNav"></div>
@@ -123,7 +126,7 @@
   </div>
   <div class="dlg-body prose">
     <h3>What you’re looking at</h3>
-    <p>Every registered voter in New York City belongs to one election district, a small area of a few hundred to a couple thousand voters. Election districts fit exactly inside City Council, State Assembly, State Senate and Congressional districts, so this site adds them up into each kind of district. Search an address, click any place, compare places side by side, and download the numbers. Find places shows every place that fits rules you pick.</p>
+    <p>Every registered voter in New York City belongs to one election district, a small area of a few hundred to a couple thousand voters. Election districts fit exactly inside City Council, State Assembly, State Senate and Congressional districts, so this site adds them up into each kind of district. Search an address, click any place, compare places side by side, and download the numbers. Type a question like “lowest turnout in Council 28” and you get a ranked list on the map. Your location, if you share it, stays in your browser and is only used to look up your districts.</p>
 
     <h3>Sources</h3>
     <ul>
@@ -134,6 +137,7 @@
       <li><b>Neighborhood conditions:</b> pulled from NYC Open Data’s API each week: 311 service requests, HPD housing code violations, marshals’ evictions and NYPD complaints. <span id="condWindows"></span></li>
       <li><b>Representatives:</b> council.nyc.gov, nyassembly.gov, nysenate.gov and the Clerk of the U.S. House, checked against certified winners and OpenStates. Social media links come from the official member pages, OpenStates and the congress-legislators project. Community board contacts come from the Mayor’s Community Affairs Unit list on NYC Open Data.</li>
       <li><b>Bills and votes:</b> the New York City Council’s Legistar API and the New York State Senate’s Open Legislation API, which covers both houses. Updated every night, with the Council’s hearing calendar.</li>
+      <li><b>Committees, titles and terms:</b> the Council’s Legistar API, each member’s page and the list of chairs on nyassembly.gov, the State Senate’s Open Legislation API, and the congress-legislators project for the House. Updated every night. Leadership titles those lists leave out come from each chamber’s announcements.</li>
       <li><b>Money:</b> NYC Council expense funding disclosure for fiscal year 2027; NYC Campaign Finance Board 2025 contributions; Federal Election Commission individual contributions for 2025 to 2026.</li>
       <li><b>Lines:</b> NYC Department of City Planning election district releases and district lines. <b>Address search:</b> NYC Planning Labs GeoSearch. <b>Basemap:</b> Esri.</li>
     </ul>
@@ -160,6 +164,12 @@
 
     <h3>Representatives</h3>
     <p>Representatives come from each body’s official roster, last checked December 27, 2026, and are compared with the certified winners and with OpenStates. Six seats changed hands between general elections: Council District 3, Assembly Districts 36 and 74, and Senate Districts 12, 22 and 47. New terms start January 1, 2027 for the State Senate and Assembly and January 3 for Congress, and each profile switches to the certified winner on that day. For your poll site, check <a href="https://findmypollsite.vote.nyc/" target="_blank" rel="noopener">findmypollsite.vote.nyc</a>.</p>
+
+    <h3>Term limits</h3>
+    <p>City officials can serve two full terms in a row, then must sit out at least one full term before running for the same office. For the Council, two back to back two year terms count as one full term, so members who served all of 2022 to 2025 have used one. Part of a term doesn’t count. The site works this out from the dates of every term in the Council’s records. The State Legislature and Congress have no term limits.</p>
+
+    <h3>What stands out, and ranked lists</h3>
+    <p>What stands out compares a place with every other place of its kind on 18 measures and shows up to four where it ranks near the top or bottom. Rank alone decides, and only one measure per subject is shown. A ranked list with two things in it goes by the average of a place’s rank on each. Election districts with under 150 registered voters are left out of ranked lists because a few people can swing them.</p>
 
     <h3>Bills and votes</h3>
     <p>A member leads a bill when they are its first sponsor. City Council numbers cover local laws filed since January 1, 2026, not resolutions, and votes are the final ones by the full Council. State numbers cover bills in the current two-year session, and a state bill replaced by its twin in the other house takes the twin’s outcome. State votes aren’t shown. A bill’s topic is the committee it was sent to. The site counts absences and abstentions together and doesn’t show the reason.</p>
